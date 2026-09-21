@@ -4,7 +4,7 @@ services:
     container_name: postgres-datn
     environment:
       POSTGRES_USER: datn
-      POSTGRES_PASSWORD: Datn2026Secure
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: realworld
     volumes:
       - postgres-data:/var/lib/postgresql/data
@@ -23,7 +23,7 @@ services:
     image: realworld-app:v1.0.0
     container_name: app-blue
     environment:
-      DATABASE_URL: "postgresql://datn:Datn2026Secure@postgres:5432/realworld"
+      DATABASE_URL: "postgresql://datn:${POSTGRES_PASSWORD}@postgres:5432/realworld"
       APP_VERSION: "1.0.0"
       APP_COLOR: "blue"
     ports:
@@ -45,7 +45,7 @@ services:
     image: realworld-app:v1.0.0
     container_name: app-green
     environment:
-      DATABASE_URL: "postgresql://datn:Datn2026Secure@postgres:5432/realworld"
+      DATABASE_URL: "postgresql://datn:${POSTGRES_PASSWORD}@postgres:5432/realworld"
       APP_VERSION: "2.0.0"
       APP_COLOR: "green"
     ports:
