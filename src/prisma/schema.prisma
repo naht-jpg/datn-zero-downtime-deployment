@@ -9,11 +9,6 @@ generator client {
   previewFeatures = []
 }
 
-generator erd {
-  provider = "prisma-erd-generator"
-  output   = "../../erd.md"
-}
-
 model Article {
   id          Int       @id @default(autoincrement())
   slug        String    @unique
