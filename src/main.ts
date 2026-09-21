@@ -13,6 +13,30 @@ const app = express();
 app.use(cors());
 app.use(bodyParser.json());
 app.use(bodyParser.urlencoded({ extended: true }));
+
+// Request logging middleware
+app.use((req: express.Request, res: express.Response, next: express.NextFunction) => {
+  const start = Date.now();
+  res.on('finish', () => {
+    const duration = Date.now() - start;
+    console.info(
+      `[${new Date().toISOString()}] ${req.method} ${req.originalUrl} ${res.statusCode} ${duration}ms`
+    );
+  });
+  next();
+});
+
+// Fault injection (controlled, via environment variables)
+app.use((req: express.Request, res: express.Response, next: express.NextFunction) => {
+  if (process.env.FAULT_MODE === 'error') {
+    return res.status(500).json({ status: 'error', message: 'Injected fault: simulated failure' });
+  }
+  if (process.env.FAULT_MODE === 'delay') {
+    const delayMs = parseInt(process.env.FAULT_DELAY_MS || '3000', 10);
+    return setTimeout(next, delayMs);
+  }
+  next();
+});
 app.use(routes);
 
 // Serves images
@@ -20,6 +44,15 @@ app.use(express.static(__dirname + '/assets'));
 
 app.get('/', (req: express.Request, res: express.Response) => {
   res.json({ status: 'API is running on /api' });
+});
+
+app.get('/health', (req: express.Request, res: express.Response) => {
+  res.status(200).json({
+    status: 'ok',
+    version: process.env.APP_VERSION || '1.0.0',
+    color: process.env.APP_COLOR || 'blue',
+    timestamp: new Date().toISOString(),
+  });
 });
 
 /* eslint-disable */
