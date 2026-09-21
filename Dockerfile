@@ -4,21 +4,51 @@
 # Tip: Modify "docker-build" options in project.json to change docker build args.
 #
 # Run the container with `docker run -p 3000:3000 -t api`.
-FROM docker.io/node:lts-alpine
+# ---------- Stage 1: builder ----------
+FROM node:20-slim AS builder
+
+WORKDIR /build
+
+RUN apt-get update && apt-get install -y openssl ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+# Cài đầy đủ dependencies (gồm cả prisma CLI trong devDependencies)
+COPY package.json package-lock.json ./
+RUN npm ci
+
+# Generate Prisma Client — engine tải 1 lần duy nhất ở stage này
+COPY src/prisma/schema.prisma ./prisma/schema.prisma
+RUN npx prisma generate --schema=./prisma/schema.prisma
+
+# ---------- Stage 2: runtime ----------
+FROM node:20-slim
 
 ENV HOST=0.0.0.0
 ENV PORT=3000
+ENV NODE_ENV=production
 
 WORKDIR /app
 
-RUN addgroup --system api && \
-          adduser --system -G api api
+RUN apt-get update && apt-get install -y openssl ca-certificates \
+    && rm -rf /var/lib/apt/lists/* \
+    && addgroup --system api \
+    && adduser --system --ingroup api api
 
-COPY dist/api api
-RUN chown -R api:api .
+# Code đã build sẵn bằng `npx nx build`
+COPY dist/api ./api
+COPY src/prisma/schema.prisma ./api/prisma/schema.prisma
 
-# You can remove this install step if you build with `--bundle` option.
-# The bundled output will include external dependencies.
+# Chỉ cài dependencies production
 RUN npm --prefix api --omit=dev -f install
 
-CMD [ "node", "api" ]
+# Lấy Prisma Client + engine đã generate từ builder
+COPY --from=builder /build/node_modules/.prisma ./api/node_modules/.prisma
+COPY --from=builder /build/node_modules/@prisma/client ./api/node_modules/@prisma/client
+
+RUN chown -R api:api /app
+
+USER api
+
+EXPOSE 3000
+
+CMD ["node", "api"]
