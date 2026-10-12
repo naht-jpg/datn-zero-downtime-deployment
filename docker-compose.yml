@@ -20,11 +20,11 @@ services:
     restart: unless-stopped
 
   app-blue:
-    image: realworld-app:v1.0.0
+    image: realworld-app:${BLUE_TAG:-v1.0.0}
     container_name: app-blue
     environment:
       DATABASE_URL: "postgresql://datn:${POSTGRES_PASSWORD}@postgres:5432/realworld"
-      APP_VERSION: "1.0.0"
+      JWT_SECRET: ${JWT_SECRET}
       APP_COLOR: "blue"
       FAULT_MODE: ${BLUE_FAULT_MODE:-}
       FAULT_DELAY_MS: ${BLUE_FAULT_DELAY_MS:-3000}
@@ -44,11 +44,11 @@ services:
     restart: unless-stopped
 
   app-green:
-    image: realworld-app:v1.0.0
+    image: realworld-app:${GREEN_TAG:-v1.0.0}
     container_name: app-green
     environment:
       DATABASE_URL: "postgresql://datn:${POSTGRES_PASSWORD}@postgres:5432/realworld"
-      APP_VERSION: "2.0.0"
+      JWT_SECRET: ${JWT_SECRET}
       APP_COLOR: "green"
       FAULT_MODE: ${GREEN_FAULT_MODE:-}
       FAULT_DELAY_MS: ${GREEN_FAULT_DELAY_MS:-3000}

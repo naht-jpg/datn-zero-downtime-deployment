@@ -51,4 +51,7 @@ USER api
 
 EXPOSE 3000
 
+ARG APP_VERSION=dev
+ENV APP_VERSION=$APP_VERSION
+
 CMD ["node", "api"]

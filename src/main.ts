@@ -52,6 +52,7 @@ app.get('/health', (req: express.Request, res: express.Response) => {
     version: process.env.APP_VERSION || '1.0.0',
     color: process.env.APP_COLOR || 'blue',
     timestamp: new Date().toISOString(),
+    uptime: Math.round(process.uptime()),
   });
 });
 
