@@ -28,6 +28,7 @@ services:
       APP_COLOR: "blue"
       FAULT_MODE: ${BLUE_FAULT_MODE:-}
       FAULT_DELAY_MS: ${BLUE_FAULT_DELAY_MS:-3000}
+      FAULT_PATH: ${BLUE_FAULT_PATH:-}
     ports:
       - "127.0.0.1:3001:3000"
     depends_on:
@@ -52,6 +53,7 @@ services:
       APP_COLOR: "green"
       FAULT_MODE: ${GREEN_FAULT_MODE:-}
       FAULT_DELAY_MS: ${GREEN_FAULT_DELAY_MS:-3000}
+      FAULT_PATH: ${GREEN_FAULT_PATH:-}
     ports:
       - "127.0.0.1:3002:3000"
     depends_on:
