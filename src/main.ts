@@ -28,10 +28,14 @@ app.use((req: express.Request, res: express.Response, next: express.NextFunction
 
 // Fault injection (controlled, via environment variables)
 app.use((req: express.Request, res: express.Response, next: express.NextFunction) => {
-  if (process.env.FAULT_MODE === 'error') {
+  const mode = process.env.FAULT_MODE;
+  if (!mode) return next();
+  const scope = process.env.FAULT_PATH;
+  if (scope && !req.path.startsWith(scope)) return next();
+  if (mode === 'error') {
     return res.status(500).json({ status: 'error', message: 'Injected fault: simulated failure' });
   }
-  if (process.env.FAULT_MODE === 'delay') {
+  if (mode === 'delay') {
     const delayMs = parseInt(process.env.FAULT_DELAY_MS || '3000', 10);
     return setTimeout(next, delayMs);
   }
@@ -75,7 +79,9 @@ app.use(
       // @ts-ignore
       res.status(err.errorCode).json(err.message);
     } else if (err) {
-      res.status(500).json(err.message);
+      // @ts-ignore
+      const status = err.status || err.statusCode || 500;
+      res.status(status).json(err.message);
     }
   },
 );

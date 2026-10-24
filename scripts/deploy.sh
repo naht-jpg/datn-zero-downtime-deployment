@@ -92,7 +92,7 @@ KEEP_EXTRA=2
 state CLEANUP "giữ app-$ACTIVE làm dự phòng; giữ thêm $KEEP_EXTRA phiên bản gần nhất để rollback"
 IN_USE=$(grep -E '^(BLUE|GREEN)_TAG=' .env | cut -d= -f2 | sort -u)
 N=0
-for T in $(docker images realworld-app --format '{{.Tag}}' | grep -v '<none>'); do
+for T in $(docker images realworld-app --format '{{.Tag}}' | grep -v '<none>' | sort -rV); do
   echo "$IN_USE" | grep -qx "$T" && continue
   N=$((N + 1))
   if [ "$N" -le "$KEEP_EXTRA" ]; then

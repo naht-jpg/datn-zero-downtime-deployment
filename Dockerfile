@@ -5,7 +5,7 @@
 #
 # Run the container with `docker run -p 3000:3000 -t api`.
 # ---------- Stage 1: builder ----------
-FROM node:20-slim AS builder
+FROM node:22-slim AS builder
 
 WORKDIR /build
 
@@ -21,7 +21,7 @@ COPY src/prisma/schema.prisma ./prisma/schema.prisma
 RUN npx prisma generate --schema=./prisma/schema.prisma
 
 # ---------- Stage 2: runtime ----------
-FROM node:20-slim
+FROM node:22-slim
 
 ENV HOST=0.0.0.0
 ENV PORT=3000
