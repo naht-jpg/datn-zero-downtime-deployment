@@ -1,15 +1,25 @@
 #!/usr/bin/env bash
-# Thành phần điều phối triển khai Blue-Green
+# Thành phần điều phối triển khai Blue-Green, có theo dõi sau triển khai và rollback tự động
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-NEW_TAG="${1:?Cách dùng: ./scripts/deploy.sh <tag>, ví dụ v2.0.0}"
+NEW_TAG="${1:?Cách dùng: ./scripts/deploy.sh <tag>, ví dụ v2.4.0}"
 IMAGE="realworld-app:$NEW_TAG"
 LOG_FILE="deploy/deploy.log"
-HEALTH_TIMEOUT=90
-VERIFY_REQUESTS=20
-mkdir -p deploy
 
+# ---------- Tham số ----------
+HEALTH_TIMEOUT=90         # thời gian tối đa chờ container healthy (giây)
+VERIFY_REQUESTS=20        # số request xác minh sau khi chuyển
+WATCH_SECONDS=60          # thời gian theo dõi sau triển khai (giây)
+CHECK_INTERVAL=5          # chu kỳ đánh giá tiêu chí (giây)
+PROBES_PER_CHECK=10       # số request thăm dò mỗi chu kỳ
+MIN_SAMPLES=5             # số mẫu tối thiểu trước khi đánh giá
+MAX_ERROR_RATE=5          # % lỗi 5xx tối đa
+MAX_AVG_LATENCY_MS=1000   # độ trễ trung bình tối đa (ms)
+HEALTH_FAIL_LIMIT=3       # số lần health check lỗi liên tiếp tối đa
+KEEP_EXTRA=2              # số image cũ giữ lại để rollback
+
+mkdir -p deploy
 START=$(date +%s)
 state() { echo "$(date '+%F %T') [$1] $2" | tee -a "$LOG_FILE"; }
 fail()  { state FAILED "$1"; exit 1; }
@@ -24,14 +34,31 @@ state INIT "active=$ACTIVE idle=$IDLE image=$IMAGE"
 
 docker image inspect "$IMAGE" >/dev/null 2>&1 || fail "không tìm thấy image $IMAGE"
 EXPECTED=$(docker image inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$IMAGE" \
-           | grep '^APP_VERSION=' | cut -d= -f2)
+           | grep '^APP_VERSION=' | cut -d= -f2 || true)
 [ -n "$EXPECTED" ] || fail "image $IMAGE không có APP_VERSION"
 
+# Khôi phục môi trường idle về phiên bản cũ, loại bỏ các biến chèn lỗi
 abort() {
   sed -i "s/^$IDLE_VAR=.*/$IDLE_VAR=$OLD_TAG/" .env
-  docker compose up -d --no-deps "app-$IDLE" >/dev/null 2>&1 || true
+  env -u BLUE_FAULT_MODE -u GREEN_FAULT_MODE -u BLUE_FAULT_PATH -u GREEN_FAULT_PATH \
+      -u BLUE_FAULT_DELAY_MS -u GREEN_FAULT_DELAY_MS \
+    docker compose up -d --no-deps --force-recreate "app-$IDLE" >/dev/null 2>&1 || true
   docker exec nginx-proxy nginx -s reload >/dev/null 2>&1 || true
-  fail "$1 (đã khôi phục app-$IDLE về $OLD_TAG, app-$ACTIVE vẫn phục vụ)"
+  fail "$1 (đã khôi phục app-$IDLE về $OLD_TAG, app-$ACTIVE đang phục vụ)"
+}
+
+# Chỉ số của phiên bản mới từ log Nginx: "<số mẫu> <số lỗi 5xx> <độ trễ TB ms>"
+metrics() {
+  docker logs nginx-proxy --since "$MON_START" 2>&1 | awk -v a="$NEW_ADDR" '
+    /upstream=/ {
+      if (index($0, "/health ")) next
+      match($0, /upstream=[^ ,]+/);        up = substr($0, RSTART + 9,  RLENGTH - 9)
+      if (up != a) next
+      match($0, /upstream_status=[0-9]+/); st = substr($0, RSTART + 16, RLENGTH - 16) + 0
+      match($0, /urt=[0-9.]+/);            t  = substr($0, RSTART + 4,  RLENGTH - 4) + 0
+      n++; if (st >= 500) e++; s += t
+    }
+    END { printf "%d %d %d\n", n, e + 0, (n ? s / n * 1000 : 0) }'
 }
 
 # ---------- DEPLOYING ----------
@@ -46,12 +73,12 @@ while true; do
   S=$(docker inspect -f '{{.State.Health.Status}}' "app-$IDLE")
   [ "$S" = healthy ] && break
   [ "$S" = unhealthy ] && abort "app-$IDLE chuyển sang unhealthy"
-  [ $WAITED -ge $HEALTH_TIMEOUT ] && abort "quá ${HEALTH_TIMEOUT}s chưa healthy"
+  [ "$WAITED" -ge "$HEALTH_TIMEOUT" ] && abort "quá ${HEALTH_TIMEOUT}s chưa healthy"
   sleep 2; WAITED=$((WAITED + 2))
 done
-GOT=$(docker exec nginx-proxy wget -qO- "http://app-$IDLE:3000/health" \
-      | grep -o '"version":"[^"]*"' | cut -d'"' -f4)
-[ "$GOT" = "$EXPECTED" ] || abort "phiên bản trả về $GOT, mong đợi $EXPECTED"
+GOT=$(docker exec nginx-proxy wget -qO- "http://app-$IDLE:3000/health" 2>/dev/null \
+      | grep -o '"version":"[^"]*"' | cut -d'"' -f4 || true)
+[ "$GOT" = "$EXPECTED" ] || abort "phiên bản trả về '$GOT', mong đợi $EXPECTED"
 state HEALTH_CHECKING "app-$IDLE healthy sau ${WAITED}s, phiên bản $GOT"
 
 # ---------- SWITCHING ----------
@@ -68,10 +95,12 @@ for i in $(seq 1 50); do
   fi
   sleep 0.1
 done
-[ "$CONVERGED" = 1 ] || { ./scripts/switch.sh "$ACTIVE" >> "$LOG_FILE" 2>&1 || true; abort "sau 5s traffic vẫn chưa chuyển sang app-$IDLE"; }
+if [ "$CONVERGED" != 1 ]; then
+  ./scripts/switch.sh "$ACTIVE" >> "$LOG_FILE" 2>&1 || true
+  abort "sau 5s traffic vẫn chưa chuyển sang app-$IDLE"
+fi
 state VERIFYING "cấu hình hội tụ sau $(( ($(date +%s%N) - T0) / 1000000 )) ms"
 
-state VERIFYING "gửi $VERIFY_REQUESTS request kiểm tra qua Nginx"
 BAD=0
 for i in $(seq 1 "$VERIFY_REQUESTS"); do
   B=$(curl -s --max-time 3 http://localhost/health || true)
@@ -87,8 +116,49 @@ if [ "$BAD" -gt 0 ]; then
 fi
 state VERIFYING "$VERIFY_REQUESTS/$VERIFY_REQUESTS request đúng phiên bản $EXPECTED"
 
+# ---------- MONITORING ----------
+NEW_IP=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "app-$IDLE")
+NEW_ADDR="$NEW_IP:3000"
+MON_START=$(date +%s)
+state MONITORING "theo dõi app-$IDLE ($NEW_ADDR) trong ${WATCH_SECONDS}s: lỗi ≤ ${MAX_ERROR_RATE}%, độ trễ TB ≤ ${MAX_AVG_LATENCY_MS} ms, health lỗi liên tiếp < ${HEALTH_FAIL_LIMIT}"
+HFAIL=0
+REASON=""
+while [ $(( $(date +%s) - MON_START )) -lt "$WATCH_SECONDS" ]; do
+  for i in $(seq 1 "$PROBES_PER_CHECK"); do
+    curl -s -o /dev/null --max-time 5 http://localhost/api/tags || true
+  done
+  if docker exec nginx-proxy wget -qO- -T 3 "http://app-$IDLE:3000/health" >/dev/null 2>&1; then
+    HFAIL=0
+  else
+    HFAIL=$((HFAIL + 1))
+  fi
+  read -r N E LAT <<< "$(metrics)"
+  RATE=$(( N > 0 ? E * 100 / N : 0 ))
+  state MONITORING "t=$(( $(date +%s) - MON_START ))s mẫu=$N lỗi=$E (${RATE}%) độ_trễ_TB=${LAT}ms health_lỗi=$HFAIL"
+
+  if [ "$HFAIL" -ge "$HEALTH_FAIL_LIMIT" ]; then
+    REASON="health check lỗi $HFAIL lần liên tiếp"; break
+  fi
+  if [ "$N" -ge "$MIN_SAMPLES" ] && [ "$RATE" -gt "$MAX_ERROR_RATE" ]; then
+    REASON="tỷ lệ lỗi ${RATE}% vượt ngưỡng ${MAX_ERROR_RATE}%"; break
+  fi
+  if [ "$N" -ge "$MIN_SAMPLES" ] && [ "$LAT" -gt "$MAX_AVG_LATENCY_MS" ]; then
+    REASON="độ trễ trung bình ${LAT} ms vượt ngưỡng ${MAX_AVG_LATENCY_MS} ms"; break
+  fi
+  sleep "$CHECK_INTERVAL"
+done
+
+if [ -n "$REASON" ]; then
+  DETECT=$(( $(date +%s) - MON_START ))
+  state ROLLING_BACK "$REASON (phát hiện sau ${DETECT}s), chuyển traffic về app-$ACTIVE"
+  RB0=$(date +%s%N)
+  ./scripts/switch.sh "$ACTIVE" >> "$LOG_FILE" 2>&1 || true
+  state ROLLING_BACK "traffic đã về app-$ACTIVE sau $(( ($(date +%s%N) - RB0) / 1000000 )) ms"
+  abort "rollback tự động: $REASON"
+fi
+state MONITORING "đạt tiêu chí sau ${WATCH_SECONDS}s"
+
 # ---------- CLEANUP ----------
-KEEP_EXTRA=2
 state CLEANUP "giữ app-$ACTIVE làm dự phòng; giữ thêm $KEEP_EXTRA phiên bản gần nhất để rollback"
 IN_USE=$(grep -E '^(BLUE|GREEN)_TAG=' .env | cut -d= -f2 | sort -u)
 N=0
