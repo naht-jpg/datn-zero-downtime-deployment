@@ -3,6 +3,7 @@ import cors from 'cors';
 import * as bodyParser from 'body-parser';
 import routes from './app/routes/routes';
 import HttpException from './app/models/http-exception.model';
+import * as client from 'prom-client';
 
 const app = express();
 
@@ -13,6 +14,49 @@ const app = express();
 app.use(cors());
 app.use(bodyParser.json());
 app.use(bodyParser.urlencoded({ extended: true }));
+
+// ---------- Prometheus metrics ----------
+const register = new client.Registry();
+register.setDefaultLabels({
+  color: process.env.APP_COLOR || 'unknown',
+  version: process.env.APP_VERSION || 'unknown',
+});
+client.collectDefaultMetrics({ register });
+
+const httpRequests = new client.Counter({
+  name: 'http_requests_total',
+  help: 'Tong so request HTTP',
+  labelNames: ['method', 'route', 'status'],
+  registers: [register],
+});
+const httpDuration = new client.Histogram({
+  name: 'http_request_duration_seconds',
+  help: 'Thoi gian xu ly request HTTP (giay)',
+  labelNames: ['method', 'route', 'status'],
+  buckets: [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5],
+  registers: [register],
+});
+
+app.get('/metrics', async (req: express.Request, res: express.Response) => {
+  res.set('Content-Type', register.contentType);
+  res.end(await register.metrics());
+});
+
+app.use((req: express.Request, res: express.Response, next: express.NextFunction) => {
+  const end = httpDuration.startTimer();
+  res.on('finish', () => {
+    // Gom đường dẫn thành nhóm để tránh bùng nổ số nhãn do bot dò quét
+    const route = req.route
+      ? req.baseUrl + req.route.path
+      : req.path === '/health' ? '/health'
+      : req.path.startsWith('/api') ? '/api/*'
+      : 'other';
+    const labels = { method: req.method, route, status: String(res.statusCode) };
+    httpRequests.inc(labels);
+    end(labels);
+  });
+  next();
+});
 
 // Request logging middleware
 app.use((req: express.Request, res: express.Response, next: express.NextFunction) => {
