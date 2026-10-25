@@ -34,3 +34,12 @@ else
   mv "$CONF.bak" "$CONF"
   echo "Cấu hình lỗi, đã khôi phục bản cũ"; exit 1
 fi
+
+# Ghi annotation lên Grafana (không làm hỏng việc chuyển đổi nếu Grafana lỗi)
+ENV_FILE="$(cd "$(dirname "$0")/.." && pwd)/.env"
+GF_PASS=$(grep '^GRAFANA_PASSWORD=' "$ENV_FILE" 2>/dev/null | cut -d= -f2- || true)
+if [ -n "$GF_PASS" ]; then
+  curl -s -o /dev/null -m 3 -u "admin:$GF_PASS" -H 'Content-Type: application/json' \
+    -X POST http://127.0.0.1:3003/api/annotations \
+    -d "{\"tags\":[\"deploy\",\"switch\"],\"text\":\"Chuyển traffic sang $TARGET\"}" || true
+fi

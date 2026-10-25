@@ -23,6 +23,15 @@ mkdir -p deploy
 START=$(date +%s)
 state() { echo "$(date '+%F %T') [$1] $2" | tee -a "$LOG_FILE"; }
 fail()  { state FAILED "$1"; exit 1; }
+annotate() {
+  # $1 = tag phụ, $2 = nội dung
+  local gf_pass
+  gf_pass=$(grep '^GRAFANA_PASSWORD=' .env 2>/dev/null | cut -d= -f2- || true)
+  [ -n "$gf_pass" ] || return 0
+  curl -s -o /dev/null -m 3 -u "admin:$gf_pass" \
+    -H 'Content-Type: application/json' -X POST http://127.0.0.1:3003/api/annotations \
+    -d "{\"tags\":[\"deploy\",\"$1\"],\"text\":\"$2\"}" || true
+}
 trap 'fail "lỗi không mong đợi ở dòng $LINENO: $BASH_COMMAND"' ERR
 
 # ---------- INIT ----------
@@ -44,6 +53,7 @@ abort() {
       -u BLUE_FAULT_DELAY_MS -u GREEN_FAULT_DELAY_MS \
     docker compose up -d --no-deps --force-recreate "app-$IDLE" >/dev/null 2>&1 || true
   docker exec nginx-proxy nginx -s reload >/dev/null 2>&1 || true
+  annotate aborted "Huỷ triển khai $NEW_TAG: $1"
   fail "$1 (đã khôi phục app-$IDLE về $OLD_TAG, app-$ACTIVE đang phục vụ)"
 }
 
@@ -64,7 +74,16 @@ metrics() {
 # ---------- DEPLOYING ----------
 state DEPLOYING "khởi động app-$IDLE với $IMAGE (thay cho $OLD_TAG)"
 sed -i "s/^$IDLE_VAR=.*/$IDLE_VAR=$NEW_TAG/" .env
-docker compose up -d --no-deps --force-recreate "app-$IDLE" || abort "không khởi động được container"
+# Chế độ thí nghiệm: FAULT_MODE / FAULT_PATH / FAULT_DELAY_MS áp dụng cho màu idle
+IDLE_UP=$(echo "$IDLE" | tr a-z A-Z)
+FAULT_ENV=()
+if [ -n "${FAULT_MODE:-}" ];     then FAULT_ENV+=("${IDLE_UP}_FAULT_MODE=$FAULT_MODE"); fi
+if [ -n "${FAULT_PATH:-}" ];     then FAULT_ENV+=("${IDLE_UP}_FAULT_PATH=$FAULT_PATH"); fi
+if [ -n "${FAULT_DELAY_MS:-}" ]; then FAULT_ENV+=("${IDLE_UP}_FAULT_DELAY_MS=$FAULT_DELAY_MS"); fi
+if [ ${#FAULT_ENV[@]} -gt 0 ]; then state DEPLOYING "chế độ thí nghiệm: ${FAULT_ENV[*]}"; fi
+env "${FAULT_ENV[@]}" docker compose up -d --no-deps --force-recreate "app-$IDLE" \
+  || abort "không khởi động được container"
+
 
 # ---------- HEALTH_CHECKING ----------
 state HEALTH_CHECKING "chờ app-$IDLE healthy (tối đa ${HEALTH_TIMEOUT}s)"
@@ -173,4 +192,5 @@ for T in $(docker images realworld-app --format '{{.Tag}}' | grep -v '<none>' | 
 done
 docker image prune -f >/dev/null
 
+annotate completed "Hoàn tất $NEW_TAG trên app-$IDLE"
 state COMPLETED "app-$IDLE ($NEW_TAG) đang phục vụ, tổng thời gian $(( $(date +%s) - START ))s"
