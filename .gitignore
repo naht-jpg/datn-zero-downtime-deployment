@@ -42,3 +42,5 @@ Thumbs.db
 .nx/cache
 deploy/
 nginx/conf.d/*.bak
+results/
+certbot/
