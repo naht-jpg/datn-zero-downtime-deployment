@@ -94,7 +94,16 @@ app.get('/', (req: express.Request, res: express.Response) => {
   res.json({ status: 'API is running on /api' });
 });
 
+let shuttingDown = false;
+
 app.get('/health', (req: express.Request, res: express.Response) => {
+   if (shuttingDown) {
+    return res.status(503).json({
+      status: 'shutting_down',
+      version: process.env.APP_VERSION || '1.0.0',
+      color: process.env.APP_COLOR || 'blue',
+    });
+  }
   res.status(200).json({
     status: 'ok',
     version: process.env.APP_VERSION || '1.0.0',
@@ -136,6 +145,29 @@ app.use(
 
 const PORT = process.env.PORT || 3000;
 
-app.listen(PORT, () => {
+const server = app.listen(PORT, () => {
   console.info(`server up on port ${PORT}`);
 });
+
+// Nginx giữ kết nối keep-alive tới upstream; để Node giữ lâu hơn,
+// tránh trường hợp Node đóng kết nối đúng lúc Nginx vừa gửi request vào
+server.keepAliveTimeout = 65_000;
+server.headersTimeout = 66_000;
+
+const shutdown = (signal: string) => {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.info(`[${new Date().toISOString()}] nhận ${signal}: ngừng nhận kết nối mới`);
+  server.close(() => {
+    console.info(`[${new Date().toISOString()}] đã trả lời xong các request đang xử lý, thoát`);
+    process.exit(0);
+  });
+  server.closeIdleConnections();   // đóng ngay các kết nối keep-alive đang rảnh
+  setTimeout(() => {
+    console.warn(`[${new Date().toISOString()}] quá 8 s, buộc đóng các kết nối còn lại`);
+    server.closeAllConnections();
+    process.exit(1);
+  }, 8000).unref();
+};
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));

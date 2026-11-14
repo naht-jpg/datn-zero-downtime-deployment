@@ -43,6 +43,8 @@ services:
     networks:
       - datn-net
     restart: unless-stopped
+    init: true
+    stop_grace_period: 10s
 
   app-green:
     image: realworld-app:${GREEN_TAG:-v1.0.0}
@@ -68,6 +70,8 @@ services:
     networks:
       - datn-net
     restart: unless-stopped
+    init: true
+    stop_grace_period: 10s
 
   nginx:
     image: nginx:1.27-alpine
