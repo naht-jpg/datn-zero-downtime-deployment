@@ -1,18 +1,23 @@
 #!/usr/bin/env bash
-# Một lần đo: k6 tạo tải nền 50 request/giây, sau WARMUP giây thì chạy kịch bản triển khai.
-# Cách dùng: ./scripts/run-scenario.sh <baseline|bluegreen> <tag> <nhãn>
-#   ví dụ:   ./scripts/run-scenario.sh baseline v2.5.7 bl-truoc-1
-# Biến tuỳ chọn: DURATION (mặc định 90s), WARMUP (mặc định 20)
+# Một lần đo: k6 tạo tải nền 50 request/giây, sau WARMUP giây thì chạy kịch bản.
+# Cách dùng: ./scripts/run-scenario.sh <baseline|bluegreen|rollback> <tag> <nhãn>
+#   ví dụ:   ./scripts/run-scenario.sh bluegreen v2.6.1 tb-5xx-1
+# Biến tuỳ chọn:
+#   DURATION (mặc định 90s), WARMUP (mặc định 20)
+#   FAULT_MODE, FAULT_PATH, FAULT_DELAY_MS: chèn lỗi vào phiên bản mới (deploy.sh, deploy-baseline.sh tự gắn cho đúng màu)
+#   STOP_NEW_AFTER=<giây>: dừng container mới sau khi deploy.sh vào bước MONITORING được bấy nhiêu giây
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
-MODE="${1:?thiếu kịch bản: baseline hoặc bluegreen}"
+MODE="${1:?thiếu kịch bản: baseline, bluegreen hoặc rollback}"
 TAG="${2:?thiếu tag image}"
 LABEL="${3:?thiếu nhãn lần đo}"
 DURATION="${DURATION:-90s}"
 WARMUP="${WARMUP:-20}"
 mkdir -p results
 ts() { date '+%T.%3N'; }
+DEPLOY_LOG="results/$LABEL.deploy.txt"
+: > "$DEPLOY_LOG"
 
 docker run --rm --user 0:0 --network app_datn-net \
   -v "$PWD/loadtest:/scripts:ro" -v "$PWD/results:/results" \
@@ -23,16 +28,34 @@ docker run --rm --user 0:0 --network app_datn-net \
 K6=$!
 
 sleep "$WARMUP"
-echo "$(ts) bắt đầu kịch bản $MODE ($TAG)" | tee "results/$LABEL.events"
+echo "$(ts) bắt đầu kịch bản $MODE ($TAG)${FAULT_MODE:+, chèn lỗi $FAULT_MODE}" | tee "results/$LABEL.events"
+
+if [ -n "${STOP_NEW_AFTER:-}" ]; then
+  (
+    L=""
+    for _ in $(seq 1 600); do
+      L=$(grep -m1 -oE '\[MONITORING\] theo dõi app-(blue|green)' "$DEPLOY_LOG" 2>/dev/null) && break
+      sleep 0.2
+    done
+    NEW="${L##* }"
+    [ -n "$NEW" ] || exit 0
+    sleep "$STOP_NEW_AFTER"
+    echo "$(ts) dừng $NEW (mô phỏng phiên bản mới ngừng hoạt động)" | tee -a "results/$LABEL.events"
+    docker stop "$NEW" >/dev/null
+  ) &
+fi
+
 case "$MODE" in
-  bluegreen) ./scripts/deploy.sh "$TAG"          > "results/$LABEL.deploy.txt" 2>&1 ;;
-  baseline)  ./scripts/deploy-baseline.sh "$TAG" > "results/$LABEL.deploy.txt" 2>&1 ;;
+  bluegreen) ./scripts/deploy.sh "$TAG"          > "$DEPLOY_LOG" 2>&1 ;;
+  baseline)  ./scripts/deploy-baseline.sh "$TAG" > "$DEPLOY_LOG" 2>&1 ;;
+  rollback)  ./scripts/rollback.sh               > "$DEPLOY_LOG" 2>&1 ;;
   *) echo "Kịch bản không hợp lệ: $MODE"; kill "$K6"; exit 1 ;;
 esac
 RC=$?
 echo "$(ts) kết thúc kịch bản (mã thoát $RC)" | tee -a "results/$LABEL.events"
 
 echo "Đang chờ k6 chạy hết $DURATION ..."
-wait "$K6"   # k6 trả mã khác 0 khi có request lỗi; vẫn phân tích bình thường
-tail -3 "results/$LABEL.deploy.txt"
+wait "$K6"
+wait 2>/dev/null
+tail -3 "$DEPLOY_LOG"
 python3 scripts/downtime.py "results/$LABEL.csv"
