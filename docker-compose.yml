@@ -151,6 +151,20 @@ services:
     restart: unless-stopped
     networks:
       - datn-net
+  
+  traefik:
+    image: traefik:v3.7.14
+    container_name: traefik-proxy
+    volumes:
+      - ./traefik/traefik.yml:/etc/traefik/traefik.yml:ro
+      - ./traefik/dynamic:/etc/traefik/dynamic:ro
+    ports:
+      - "127.0.0.1:8081:80"      # lưu lượng qua Traefik
+      - "127.0.0.1:8082:8080"    # dashboard, /ping, /metrics
+    mem_limit: 128m
+    restart: unless-stopped
+    networks:
+      - datn-net
 
 volumes:
   postgres-data:

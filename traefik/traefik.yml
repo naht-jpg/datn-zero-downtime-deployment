@@ -1,0 +1,27 @@
+# Cấu hình tĩnh của Traefik (đọc một lần khi khởi động)
+entryPoints:
+  web:
+    address: ":80"          # nhận request từ người dùng / k6
+  traefik:
+    address: ":8080"        # dashboard, /ping và /metrics (chỉ mở trên 127.0.0.1 của VPS)
+
+api:
+  dashboard: true
+  insecure: true            # dashboard trên entryPoint traefik, không qua internet
+
+ping:
+  entryPoint: traefik
+
+metrics:
+  prometheus:
+    entryPoint: traefik
+    addServicesLabels: true
+    buckets: [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5]
+
+providers:
+  file:
+    directory: /etc/traefik/dynamic   # cấu hình động: Traefik tự nạp lại khi file thay đổi
+    watch: true
+
+log:
+  level: INFO

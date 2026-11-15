@@ -1,0 +1,36 @@
+# Sinh tự động bởi scripts/canary.sh - blue=100, green=0
+http:
+  routers:
+    app:
+      entryPoints: [web]
+      rule: "PathPrefix(`/`) && !Path(`/metrics`)"
+      service: app
+      middlewares: [retry]
+  middlewares:
+    retry:
+      retry:
+        attempts: 2
+        initialInterval: 50ms
+  services:
+    app:
+      weighted:
+        healthCheck: {}
+        services:
+          - name: app-blue
+            weight: 100
+    app-blue:
+      loadBalancer:
+        servers:
+          - url: "http://app-blue:3000"
+        healthCheck:
+          path: /health
+          interval: 2s
+          timeout: 1s
+    app-green:
+      loadBalancer:
+        servers:
+          - url: "http://app-green:3000"
+        healthCheck:
+          path: /health
+          interval: 2s
+          timeout: 1s
