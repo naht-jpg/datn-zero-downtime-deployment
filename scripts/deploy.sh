@@ -46,6 +46,16 @@ EXPECTED=$(docker image inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "
            | grep '^APP_VERSION=' | cut -d= -f2 || true)
 [ -n "$EXPECTED" ] || fail "image $IMAGE không có APP_VERSION"
 
+# ---------- MIGRATING (tuỳ chọn, MIGRATE=1) ----------
+# Chạy migration TRƯỚC khi khởi động phiên bản mới. Migration phải tương thích ngược (chỉ thêm bảng/cột có mặc định),
+# vì phiên bản cũ vẫn đang phục vụ và vẫn chạy trên schema mới nếu phải rollback.
+if [ "${MIGRATE:-0}" = 1 ]; then
+  state MIGRATING "áp dụng migration cơ sở dữ liệu trong khi app-$ACTIVE vẫn phục vụ"
+  M0=$(date +%s%N)
+  ./scripts/migrate.sh >> "$LOG_FILE" 2>&1 || fail "migration thất bại, chưa thay đổi container nào (xem $LOG_FILE)"
+  state MIGRATING "migration xong sau $(( ($(date +%s%N) - M0) / 1000000 )) ms"
+fi
+
 # Khôi phục môi trường idle về phiên bản cũ, loại bỏ các biến chèn lỗi
 abort() {
   sed -i "s/^$IDLE_VAR=.*/$IDLE_VAR=$OLD_TAG/" .env

@@ -47,7 +47,7 @@ def analyse(path):
             'p95': q(95), 'p99': q(99), 'max': durs[-1] if durs else 0}
 
 
-STATES = ['INIT', 'DEPLOYING', 'HEALTH_CHECKING', 'SWITCHING', 'VERIFYING', 'MONITORING', 'CANARY', 'ROLLING_BACK']
+STATES = ['INIT', 'MIGRATING', 'DEPLOYING', 'HEALTH_CHECKING', 'SWITCHING', 'VERIFYING', 'MONITORING', 'CANARY', 'ROLLING_BACK']
 LINE = re.compile(r'^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) \[([A-Z_]+)\] (.*)$')
 
 

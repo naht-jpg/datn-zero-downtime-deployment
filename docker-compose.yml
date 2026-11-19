@@ -74,7 +74,7 @@ services:
     stop_grace_period: 10s
 
   nginx:
-    image: nginx:1.27-alpine
+    image: nginx:1.30.7-alpine
     container_name: nginx-proxy
     ports:
       - "80:80"
@@ -163,6 +163,16 @@ services:
       - "127.0.0.1:8082:8080"    # dashboard, /ping, /metrics
     mem_limit: 128m
     restart: unless-stopped
+    networks:
+      - datn-net
+
+  # Tuần 14: giao diện web (file tĩnh Angular), Nginx và Traefik chuyển request giao diện tới đây
+  frontend:
+    build: ./frontend
+    image: datn-frontend:1.0
+    container_name: frontend
+    restart: unless-stopped
+    mem_limit: 64m
     networks:
       - datn-net
 

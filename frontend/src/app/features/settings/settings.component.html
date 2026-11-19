@@ -1,0 +1,73 @@
+<div class="settings-page">
+  <div class="container page">
+    <div class="row">
+      <div class="col-md-6 offset-md-3 col-xs-12">
+        <h1 class="text-xs-center">Cài đặt tài khoản</h1>
+
+        <app-list-errors [errors]="errors()" />
+
+        <form [formGroup]="settingsForm" (ngSubmit)="submitForm()">
+          <fieldset [disabled]="isSubmitting()">
+            <fieldset class="form-group">
+              <input
+                class="form-control"
+                type="text"
+                placeholder="Đường dẫn ảnh đại diện"
+                formControlName="image"
+                name="image"
+              />
+            </fieldset>
+
+            <fieldset class="form-group">
+              <input
+                class="form-control form-control-lg"
+                type="text"
+                placeholder="Tên người dùng"
+                formControlName="username"
+                name="username"
+              />
+            </fieldset>
+
+            <fieldset class="form-group">
+              <textarea
+                class="form-control form-control-lg"
+                rows="8"
+                placeholder="Giới thiệu ngắn về bạn"
+                formControlName="bio"
+                name="bio"
+              >
+              </textarea>
+            </fieldset>
+
+            <fieldset class="form-group">
+              <input
+                class="form-control form-control-lg"
+                type="email"
+                placeholder="Email"
+                formControlName="email"
+                name="email"
+              />
+            </fieldset>
+
+            <fieldset class="form-group">
+              <input
+                class="form-control form-control-lg"
+                type="password"
+                placeholder="Mật khẩu mới"
+                formControlName="password"
+                name="password"
+              />
+            </fieldset>
+
+            <button class="btn btn-lg btn-primary pull-xs-right" type="submit">Cập nhật</button>
+          </fieldset>
+        </form>
+
+        <!-- Line break for logout button -->
+        <hr />
+
+        <button class="btn btn-outline-danger" (click)="logout()">Đăng xuất</button>
+      </div>
+    </div>
+  </div>
+</div>

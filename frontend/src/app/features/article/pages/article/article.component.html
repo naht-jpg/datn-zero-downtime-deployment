@@ -1,0 +1,149 @@
+<div class="article-page">
+  <div class="read-progress" [style.width.%]="progress()"></div>
+  @if (!article() && !errors()) {
+    <div class="container page"><app-skeleton kind="article" [count]="6" /></div>
+  }
+  @if (errors()) {
+    <div class="container">
+      <div class="row">
+        <div class="col-md-12">
+          <app-list-errors [errors]="errors()" />
+        </div>
+      </div>
+    </div>
+  }
+  @if (article(); as a) {
+    <div class="banner">
+      <div class="container">
+        <h1>{{ a.title }}</h1>
+        <p class="article-extra">
+          <i class="ion-clock"></i> {{ minutes() }} phút đọc · {{ words() }} từ · {{ comments().length }} bình luận
+          @if (a.viewsCount !== undefined) {
+            · <i class="ion-eye"></i> {{ a.viewsCount }} lượt xem
+          }
+        </p>
+
+        <app-article-meta [article]="a">
+          @if (canModify()) {
+            <span>
+              <a class="btn btn-sm btn-outline-secondary" [routerLink]="['/editor', a.slug]">
+                <i class="ion-edit"></i> Sửa bài
+              </a>
+
+              <button
+                class="btn btn-sm btn-outline-danger"
+                [ngClass]="{ disabled: isDeleting() }"
+                (click)="deleteArticle()"
+              >
+                <i class="ion-trash-a"></i> Xoá bài
+              </button>
+            </span>
+          } @else {
+            <span>
+              <app-follow-button [profile]="a.author" (toggle)="toggleFollowing($event)"> </app-follow-button>
+
+              <app-favorite-button [article]="a" (toggle)="onToggleFavorite($event)">
+                {{ a.favorited ? 'Bỏ thích' : 'Thích' }} bài viết
+                <span class="counter">({{ a.favoritesCount }})</span>
+              </app-favorite-button>
+            </span>
+          }
+        </app-article-meta>
+        <div class="article-tools">
+          <app-bookmark-button [article]="a" />
+          <button type="button" class="btn btn-sm btn-outline-secondary" (click)="copyLink()">
+            <i class="ion-link"></i> {{ copied() ? 'Đã sao chép' : 'Sao chép liên kết' }}
+          </button>
+          @if (currentUser() && !canModify()) {
+            <app-report-button [articleSlug]="a.slug" />
+          }
+        </div>
+      </div>
+    </div>
+
+    <div class="container page">
+      <div class="row article-content">
+        <div class="col-md-12">
+          <div [innerHTML]="a.body | markdown | async"></div>
+
+          <ul class="tag-list">
+            @for (tag of a.tagList; track tag) {
+              <li class="tag-default tag-pill tag-outline">
+                {{ tag }}
+              </li>
+            }
+          </ul>
+        </div>
+      </div>
+
+      <hr />
+
+      <div class="article-actions">
+        <app-article-meta [article]="a">
+          @if (canModify()) {
+            <span>
+              <a class="btn btn-sm btn-outline-secondary" [routerLink]="['/editor', a.slug]">
+                <i class="ion-edit"></i> Sửa bài
+              </a>
+
+              <button
+                class="btn btn-sm btn-outline-danger"
+                [ngClass]="{ disabled: isDeleting() }"
+                (click)="deleteArticle()"
+              >
+                <i class="ion-trash-a"></i> Xoá bài
+              </button>
+            </span>
+          } @else {
+            <span>
+              <app-follow-button [profile]="a.author" (toggle)="toggleFollowing($event)" />
+
+              <app-favorite-button [article]="a" (toggle)="onToggleFavorite($event)">
+                {{ a.favorited ? 'Bỏ thích' : 'Thích' }} bài viết
+                <span class="counter">({{ a.favoritesCount }})</span>
+              </app-favorite-button>
+            </span>
+          }
+        </app-article-meta>
+      </div>
+
+      <div class="row">
+        <div class="col-xs-12 col-md-8 offset-md-2">
+          <div *ifAuthenticated="true">
+            <app-list-errors [errors]="commentFormErrors()" />
+            <form class="card comment-form" (ngSubmit)="addComment()">
+              <fieldset [disabled]="isSubmitting()">
+                <div class="card-block">
+                  <textarea
+                    class="form-control comment-box"
+                    placeholder="Viết bình luận..."
+                    rows="3"
+                    [formControl]="commentControl"
+                    (keydown.control.enter)="addComment()"
+                    (keydown.meta.enter)="addComment()"
+                  ></textarea>
+                  <small class="hint">Ctrl + Enter để gửi nhanh</small>
+                </div>
+                <div class="card-footer">
+                  <img [src]="currentUser()?.image | defaultImage" class="comment-author-img" />
+                  <button class="btn btn-sm btn-primary" type="submit">Gửi bình luận</button>
+                </div>
+              </fieldset>
+            </form>
+          </div>
+
+          <div *ifAuthenticated="false">
+            <a [routerLink]="['/login']">Đăng nhập</a> hoặc <a [routerLink]="['/register']">đăng ký</a> để bình luận bài viết
+            này.
+          </div>
+
+          <app-list-errors [errors]="deleteCommentErrors()" />
+
+          @for (comment of comments(); track comment) {
+            <app-article-comment [comment]="comment" [canReport]="!!currentUser() && currentUser()?.username !== comment.author.username" (delete)="deleteComment(comment)" />
+          }
+        </div>
+      </div>
+    </div>
+  }
+</div>

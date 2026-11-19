@@ -1,0 +1,15 @@
+# Frontend qua Traefik: mọi đường dẫn không phải API/health/metrics đi tới container frontend.
+# priority 100 lớn hơn độ dài rule của router app (36) nên được xét trước; /api và /health vẫn về router app (canary).
+# File này viết tay, canary.sh chỉ ghi đè app.yml nên không đụng tới.
+http:
+  routers:
+    frontend:
+      entryPoints: [web]
+      rule: "!PathPrefix(`/api`) && !Path(`/health`) && !Path(`/metrics`)"
+      priority: 100
+      service: frontend
+  services:
+    frontend:
+      loadBalancer:
+        servers:
+          - url: http://frontend:80

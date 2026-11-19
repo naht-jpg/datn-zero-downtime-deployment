@@ -1,0 +1,82 @@
+<nav class="navbar navbar-light">
+  <div class="container">
+    <a class="navbar-brand" routerLink="/"><img src="assets/conduit-logo.svg" alt="Conduit" class="navbar-logo" /></a>
+
+    <form class="nav-search" (submit)="search($event, q.value)">
+      <input #q class="form-control form-control-sm" type="search" placeholder="Tìm bài viết, tác giả, tag..." aria-label="Tìm kiếm" />
+    </form>
+
+    @if (authState$ | async; as authState) {
+      <ul class="nav navbar-nav pull-xs-right">
+        <li class="nav-item">
+          <a class="nav-link" routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Trang chủ</a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link" routerLink="/explore" routerLinkActive="active"><i class="ion-stats-bars"></i>&nbsp;Khám phá</a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link" routerLink="/reading-list" routerLinkActive="active"><i class="ion-bookmark"></i>&nbsp;Đọc sau</a>
+        </li>
+
+        @if (authState === 'unauthenticated') {
+          <li class="nav-item">
+            <a class="nav-link" routerLink="/login" routerLinkActive="active">Đăng nhập</a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link nav-signup" routerLink="/register" routerLinkActive="active">Đăng ký</a>
+          </li>
+        }
+
+        @if (authState === 'authenticated' || authState === 'unavailable') {
+          <li class="nav-item">
+            <a class="nav-link" routerLink="/editor" routerLinkActive="active"><i class="ion-compose"></i>&nbsp;Viết bài</a>
+          </li>
+          @if (notifications.supported()) {
+            <li class="nav-item">
+              <a class="nav-link nav-bell" routerLink="/notifications" routerLinkActive="active" title="Thông báo">
+                <i class="ion-ios-bell"></i>
+                @if (notifications.unread() > 0) {
+                  <span class="bell-count">{{ notifications.unread() > 99 ? '99+' : notifications.unread() }}</span>
+                }
+              </a>
+            </li>
+          } @else if (notifier.newCount() > 0) {
+            <li class="nav-item">
+              <a class="nav-link nav-bell" routerLink="/" [queryParams]="{ feed: 'following' }" (click)="notifier.markSeen()"
+                 title="Bài mới từ người bạn theo dõi">
+                <i class="ion-ios-bell"></i><span class="bell-count">{{ notifier.newCount() }}</span>
+              </a>
+            </li>
+          }
+          <li class="nav-item">
+            <a class="nav-link" routerLink="/settings" routerLinkActive="active"><i class="ion-gear-a"></i>&nbsp;Cài đặt</a>
+          </li>
+          @if (authState === 'authenticated') {
+            @if (currentUser$ | async; as currentUser) {
+              @if (currentUser.role === 'admin') {
+                <li class="nav-item">
+                  <a class="nav-link nav-admin" routerLink="/admin" routerLinkActive="active"><i class="ion-locked"></i>&nbsp;Quản trị</a>
+                </li>
+              }
+              <li class="nav-item">
+                <a class="nav-link" [routerLink]="['/profile', currentUser.username]" routerLinkActive="active">
+                  <img [src]="currentUser.image | defaultImage" class="user-pic" />
+                  {{ currentUser.username }}
+                </a>
+              </li>
+            }
+          } @else {
+            <li class="nav-item">
+              <span class="nav-link" title="Máy chủ tạm thời không phản hồi, đang tự thử lại"><i class="ion-load-c"></i>&nbsp;Đang kết nối...</span>
+            </li>
+          }
+        }
+
+        @if (authState === 'loading') {
+          <li class="nav-item"><span class="nav-link">Đang tải...</span></li>
+        }
+
+      </ul>
+    }
+  </div>
+</nav>

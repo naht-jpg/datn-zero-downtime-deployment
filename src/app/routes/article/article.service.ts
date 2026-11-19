@@ -4,25 +4,14 @@ import HttpException from '../../models/http-exception.model';
 import profileMapper from '../profile/profile.utils';
 import articleMapper from './article.mapper';
 import { Tag } from '../tag/tag.model';
+import { notify } from '../social/social.service';
 
 const buildFindAllQuery = (query: any, id: number | undefined) => {
   const queries: any = [];
-  const orAuthorQuery = [];
   const andAuthorQuery = [];
 
-  orAuthorQuery.push({
-    demo: {
-      equals: true,
-    },
-  });
-
-  if (id) {
-    orAuthorQuery.push({
-      id: {
-        equals: id,
-      },
-    });
-  }
+  // v3.0.0: mạng xã hội công khai. Bản demo gốc chỉ cho xem bài của tài khoản demo và của chính mình
+  // (lọc theo cột demo); bỏ điều kiện đó để mọi người dùng thấy bài của nhau.
 
   if ('author' in query) {
     andAuthorQuery.push({
@@ -34,7 +23,6 @@ const buildFindAllQuery = (query: any, id: number | undefined) => {
 
   const authorQuery = {
     author: {
-      OR: orAuthorQuery,
       AND: andAuthorQuery,
     },
   };
@@ -414,21 +402,7 @@ export const deleteArticle = async (slug: string, id: number) => {
 };
 
 export const getCommentsByArticle = async (slug: string, id?: number) => {
-  const queries = [];
-
-  queries.push({
-    author: {
-      demo: true,
-    },
-  });
-
-  if (id) {
-    queries.push({
-      author: {
-        id,
-      },
-    });
-  }
+  // v3.0.0: hiện mọi bình luận (bản demo gốc chỉ hiện bình luận của tài khoản demo và của chính mình)
 
   const comments = await prisma.article.findUnique({
     where: {
@@ -436,8 +410,8 @@ export const getCommentsByArticle = async (slug: string, id?: number) => {
     },
     include: {
       comments: {
-        where: {
-          OR: queries,
+        orderBy: {
+          createdAt: 'desc',
         },
         select: {
           id: true,
@@ -481,8 +455,13 @@ export const addComment = async (body: string, slug: string, id: number) => {
     },
     select: {
       id: true,
+      authorId: true,
     },
   });
+
+  if (!article) {
+    throw new HttpException(404, { errors: { article: ['not found'] } });
+  }
 
   const comment = await prisma.comment.create({
     data: {
@@ -509,6 +488,8 @@ export const addComment = async (body: string, slug: string, id: number) => {
       },
     },
   });
+
+  await notify('comment', article.authorId, id, article.id);
 
   return {
     id: comment.id,
@@ -601,6 +582,8 @@ export const favoriteArticle = async (slugPayload: string, id: number) => {
     favorited: article.favoritedBy.some((favorited: any) => favorited.id === id),
     favoritesCount: _count?.favoritedBy,
   };
+
+  await notify('favorite', (article as any).authorId, id, (article as any).id);
 
   return result;
 };

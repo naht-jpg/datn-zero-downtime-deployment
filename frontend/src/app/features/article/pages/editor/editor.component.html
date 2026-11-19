@@ -1,0 +1,75 @@
+<div class="editor-page">
+  <div class="container page">
+    <div class="row">
+      <div class="col-md-10 offset-md-1 col-xs-12">
+        <app-list-errors [errors]="errors()" />
+
+        <form [formGroup]="articleForm">
+          <fieldset [disabled]="isSubmitting()">
+            <fieldset class="form-group">
+              <input
+                class="form-control form-control-lg"
+                formControlName="title"
+                name="title"
+                type="text"
+                placeholder="Tiêu đề bài viết"
+              />
+            </fieldset>
+
+            <fieldset class="form-group">
+              <input
+                class="form-control"
+                formControlName="description"
+                name="description"
+                type="text"
+                placeholder="Bài viết nói về điều gì?"
+              />
+            </fieldset>
+
+            <fieldset class="form-group">
+              <textarea
+                class="form-control"
+                formControlName="body"
+                name="body"
+                rows="8"
+                placeholder="Nội dung bài viết (hỗ trợ Markdown)"
+              >
+              </textarea>
+              <div class="editor-meta">
+                <span>{{ words() }} từ · khoảng {{ minutes() }} phút đọc</span>
+                <button type="button" class="btn btn-sm btn-outline-secondary" (click)="preview.set(!preview())">
+                  {{ preview() ? 'Ẩn xem trước' : 'Xem trước' }}
+                </button>
+              </div>
+              @if (preview()) {
+                <div class="editor-preview" [innerHTML]="body() | markdown | async"></div>
+              }
+            </fieldset>
+
+            <fieldset class="form-group">
+              <input
+                class="form-control"
+                type="text"
+                placeholder="Nhập tag rồi nhấn Enter"
+                [formControl]="tagField"
+                (keyup.enter)="addTag()"
+              />
+              <div class="tag-list">
+                @for (tag of tagList(); track tag) {
+                  <span class="tag-default tag-pill">
+                    <i class="ion-close-round" (click)="removeTag(tag)"></i>
+                    {{ tag }}
+                  </span>
+                }
+              </div>
+            </fieldset>
+
+            <button class="btn btn-lg pull-xs-right btn-primary" type="button" (click)="submitForm()">
+              Đăng bài
+            </button>
+          </fieldset>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>

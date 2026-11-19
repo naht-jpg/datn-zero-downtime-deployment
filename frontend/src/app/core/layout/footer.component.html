@@ -1,0 +1,12 @@
+<footer>
+  <div class="container">
+    <a class="logo-font" routerLink="/"><img src="assets/conduit-logo.svg" alt="Conduit" class="footer-logo" /></a>
+    <span class="attribution">
+      &copy; {{ today | date: 'yyyy' }}. Ứng dụng mẫu của đồ án tốt nghiệp, dựa trên
+      <a href="https://github.com/gothinkster/realworld">RealWorld OSS Project</a>. Mã nguồn giấy phép MIT.
+    </span>
+  </div>
+  <button class="theme-toggle theme-fab" type="button" (click)="theme.toggle()" [title]="theme.dark() ? 'Chuyển sang chế độ sáng' : 'Chuyển sang chế độ tối'">
+    <i [class]="theme.dark() ? 'ion-ios-sunny' : 'ion-ios-moon'"></i>
+  </button>
+</footer>

@@ -1,0 +1,6 @@
+{
+  "name": "datn-uitest",
+  "private": true,
+  "type": "module",
+  "dependencies": { "playwright": "1.60.0" }
+}

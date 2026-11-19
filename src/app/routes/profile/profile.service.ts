@@ -1,6 +1,7 @@
 import prisma from '../../../prisma/prisma-client';
 import profileMapper from './profile.utils';
 import HttpException from '../../models/http-exception.model';
+import { notify } from '../social/social.service';
 
 export const getProfile = async (usernamePayload: string, id?: number) => {
   const profile = await prisma.user.findUnique({
@@ -35,6 +36,8 @@ export const followUser = async (usernamePayload: string, id: number) => {
       followedBy: true,
     },
   });
+
+  await notify('follow', profile.id, id);
 
   return profileMapper(profile, id);
 };

@@ -72,6 +72,7 @@ export const createUser = async (input: RegisterInput): Promise<RegisteredUser> 
       username: true,
       bio: true,
       image: true,
+      role: true,
     },
   });
 
@@ -104,11 +105,17 @@ export const login = async (userPayload: any) => {
       password: true,
       bio: true,
       image: true,
+      role: true,
+      isLocked: true,
     },
   });
 
   if (user) {
     const match = await bcrypt.compare(password, user.password);
+
+    if (match && user.isLocked) {
+      throw new HttpException(403, { errors: { 'tài khoản': ['đã bị quản trị viên khoá'] } });
+    }
 
     if (match) {
       return {
@@ -116,6 +123,7 @@ export const login = async (userPayload: any) => {
         username: user.username,
         bio: user.bio,
         image: user.image,
+        role: user.role,
         token: generateToken(user.id),
       };
     }
@@ -139,6 +147,7 @@ export const getCurrentUser = async (id: number) => {
       username: true,
       bio: true,
       image: true,
+      role: true,
     },
   })) as User;
 
@@ -173,6 +182,7 @@ export const updateUser = async (userPayload: any, id: number) => {
       username: true,
       bio: true,
       image: true,
+      role: true,
     },
   });
 

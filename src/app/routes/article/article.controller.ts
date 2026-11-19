@@ -13,6 +13,7 @@ import {
   unfavoriteArticle,
   updateArticle,
 } from './article.service';
+import { isBookmarked, recordView } from '../social/social.service';
 
 const router = Router();
 
@@ -90,7 +91,12 @@ router.get(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const article = await getArticle(req.params.slug, req.auth?.user?.id);
-      res.json({ article });
+      // v3.0.0: ghi lượt xem, kèm tổng lượt xem và trạng thái "đọc sau"
+      const [viewsCount, bookmarked] = await Promise.all([
+        recordView(req.params.slug, req.auth?.user?.id),
+        isBookmarked(req.params.slug, req.auth?.user?.id),
+      ]);
+      res.json({ article: { ...article, viewsCount, bookmarked } });
     } catch (error) {
       next(error);
     }
