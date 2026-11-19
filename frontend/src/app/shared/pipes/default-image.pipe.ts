@@ -3,6 +3,7 @@ import { Pipe, PipeTransform } from '@angular/core';
 @Pipe({ name: 'defaultImage', standalone: true })
 export class DefaultImagePipe implements PipeTransform {
   transform(image: string | null | undefined): string {
-    return image || '/assets/default-avatar.svg';
+    if (!image || /realworld\.io|herokuapp\.com/.test(image)) return '/assets/default-avatar.svg';
+    return image;
   }
 }

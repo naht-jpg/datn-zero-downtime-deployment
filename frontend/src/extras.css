@@ -112,7 +112,6 @@ body.dark .role-help { background: #1d2126; border-color: #2c3137; }
 html { scroll-behavior: smooth; }
 a, .btn, .nav-link, .tag-pill, .stat-card, .card { transition: color .15s, background-color .15s, border-color .15s, box-shadow .15s, transform .15s; }
 .btn:active { transform: scale(0.97); }
-.btn:focus-visible, a:focus-visible, .form-control:focus { outline: 2px solid rgba(92, 184, 92, .5); outline-offset: 1px; }
 .article-preview { animation: fade-up .25s ease both; }
 .stat-card:hover, a.stat-card:hover { box-shadow: 0 4px 14px rgba(0, 0, 0, .08); transform: translateY(-2px); }
 @keyframes fade-up { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
@@ -158,3 +157,34 @@ body.dark .sk { background: linear-gradient(90deg, #22272d 25%, #2c3137 37%, #22
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
   ::view-transition-old(root), ::view-transition-new(root) { animation: none !important; }
 }
+
+/* ===== Chế độ tối: sửa các chỗ chữ trùng màu nền ===== */
+body.dark {
+  --text: #d6d6d6; --text-muted: #9aa0a6; --text-light: #8a9096; --text-lighter: #9aa0a6;
+  --border: #2c3137; --bg-light: #22272d; --secondary: #3a4048;
+}
+body.dark .profile-page .user-info { background: #1d2126; border-color: #2c3137; }
+body.dark .profile-page .user-info h4 { color: #eee; }
+body.dark .profile-page .user-info p { color: #9aa0a6; }
+body.dark footer a, body.dark footer .attribution a { color: #8fd88f; }
+body.dark .page-link { background: #1d2126; border-color: #2c3137; color: #8fd88f; }
+body.dark .page-link:hover { background: #2c3137; color: #fff; }
+body.dark .page-item.active .page-link { background: #5cb85c; border-color: #5cb85c; color: #fff; }
+body.dark .page-item.disabled .page-link { background: #1d2126; color: #555; }
+body.dark .article-preview .preview-link p, body.dark .article-preview .preview-link span { color: #9aa0a6; }
+body.dark .article-content, body.dark .article-content p, body.dark .article-content li { color: #ddd; }
+body.dark .btn-outline-secondary { color: #bbb; border-color: #555; }
+body.dark .btn-outline-secondary:hover { background: #2c3137; color: #fff; }
+body.dark .tag-outline { color: #aaa; border-color: #444; }
+body.dark .nav-pills .nav-link { color: #9aa0a6; }
+body.dark .stat-card span, body.dark .hint, body.dark small { color: #9aa0a6; }
+body.dark .admin-table th, body.dark .admin-table td, body.dark .editor-preview { border-color: #3a4048; }
+body.dark select.form-control option { background: #22272d; color: #eee; }
+body.dark .role-help { color: #ccc; }
+
+/* Bỏ viền khi bấm vào link, nút */
+a:focus, a:active, button:focus, .btn:focus, .nav-link:focus, .page-link:focus { outline: none; box-shadow: none; }
+
+.pager { display: flex; align-items: center; gap: 1rem; flex-wrap: nowrap; }
+.pager .pagination { display: flex; flex-wrap: nowrap; margin: 1rem 0; }
+.pager-info { color: #999; font-size: .85rem; white-space: nowrap; }
