@@ -7,11 +7,13 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, forkJoin, of } from 'rxjs';
 import { Article } from '../article/models/article.model';
 import { Profile } from '../profile/models/profile.model';
+import { DefaultImagePipe } from '../../shared/pipes/default-image.pipe';
+import { onAvatarError } from '../../shared/avatar';
 
 /** Tìm kiếm: tác giả (đúng tên), tag (chứa từ khoá), bài viết (tiêu đề/mô tả/nội dung trong các bài gần nhất). */
 @Component({
   selector: 'app-search-page',
-  imports: [RouterLink, FormsModule, DatePipe],
+  imports: [RouterLink, FormsModule, DatePipe, DefaultImagePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="container page extras-page">
@@ -29,7 +31,7 @@ import { Profile } from '../profile/models/profile.model';
         @if (author(); as p) {
           <h4>Tác giả</h4>
           <a class="search-author" [routerLink]="['/profile', p.username]">
-            <img [src]="p.image || 'assets/default-avatar.svg'" /> {{ p.username }}
+            <img [src]="p.image | defaultImage: p.username" alt="" (error)="onAvatarError($event, p.username)" /> {{ p.username }}
           </a>
         }
         @if (tags().length) {
@@ -64,6 +66,7 @@ export default class SearchComponent implements OnInit {
   private destroyRef = inject(DestroyRef);
 
   q = '';
+  readonly onAvatarError = onAvatarError;
   loading = signal(false);
   error = signal(false);
   searched = signal(false);

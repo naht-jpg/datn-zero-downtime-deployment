@@ -1,72 +1,194 @@
 <div class="settings-page">
   <div class="container page">
-    <div class="row">
-      <div class="col-md-6 offset-md-3 col-xs-12">
-        <h1 class="text-xs-center">Cài đặt tài khoản</h1>
+    <h1 class="settings-title">Cài đặt</h1>
 
-        <app-list-errors [errors]="errors()" />
+    <div class="settings-shell">
+      <nav class="settings-nav" aria-label="Các nhóm cài đặt">
+        @for (s of sections; track s[0]) {
+          <button type="button" (click)="jump(s[0])"><i [class]="s[2]"></i> {{ s[1] }}</button>
+        }
+      </nav>
 
-        <form [formGroup]="settingsForm" (ngSubmit)="submitForm()">
-          <fieldset [disabled]="isSubmitting()">
-            <fieldset class="form-group">
-              <input
-                class="form-control"
-                type="text"
-                placeholder="Đường dẫn ảnh đại diện"
-                formControlName="image"
-                name="image"
-              />
+      <div class="settings-main">
+        <!-- 1. Hồ sơ -->
+        <section class="settings-card" id="ho-so" aria-labelledby="ho-so-title">
+          <h2 id="ho-so-title">Hồ sơ</h2>
+          <form [formGroup]="profileForm" (ngSubmit)="saveProfile()">
+            <fieldset [disabled]="savingProfile()">
+              <div class="avatar-edit">
+                <img class="avatar-edit-img" [src]="imagePreview() | defaultImage: username()" alt="Ảnh đại diện hiện tại"
+                     (error)="onAvatarError($event, username())" />
+                <div class="avatar-edit-actions">
+                  <input #file type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden (change)="onPickImage(file)" />
+                  @if (imageApi() !== false) {
+                    <button type="button" class="btn btn-sm btn-outline-primary" (click)="file.click()" [disabled]="uploading()">
+                      <i class="ion-upload"></i> {{ uploading() ? 'Đang tải ' + uploadPercent() + '%' : 'Tải ảnh lên' }}
+                    </button>
+                  }
+                  <button type="button" class="btn btn-sm btn-outline-danger" (click)="removeImage()" [disabled]="!profileForm.controls.image.value">
+                    <i class="ion-trash-a"></i> Gỡ ảnh
+                  </button>
+                  @if (imageApi() !== false && !showUrlInput()) {
+                    <button type="button" class="btn btn-sm btn-link" (click)="showUrlInput.set(true)">Dùng đường dẫn ảnh</button>
+                  }
+                  <p class="hint">JPEG, PNG, WebP hoặc GIF, tối đa 2 MB. Chưa có ảnh thì dùng ảnh chữ cái tạo sẵn.</p>
+                  @if (uploading()) {
+                    <div class="upload-bar" role="progressbar" [attr.aria-valuenow]="uploadPercent()" aria-valuemin="0" aria-valuemax="100">
+                      <span [style.width.%]="uploadPercent()"></span>
+                    </div>
+                  }
+                  @if (uploadError()) {
+                    <p class="form-error" role="alert">{{ uploadError() }}</p>
+                  }
+                </div>
+              </div>
+
+              @if (showUrlInput() || imageApi() === false) {
+                <div class="form-group">
+                  <label for="set-image">Đường dẫn ảnh đại diện</label>
+                  <input id="set-image" class="form-control" type="text" placeholder="https://..." formControlName="image" />
+                </div>
+              }
+
+              <div class="form-group">
+                <label for="set-username">Tên người dùng</label>
+                <input id="set-username" class="form-control" type="text" placeholder="Tên người dùng" formControlName="username" autocomplete="username" />
+              </div>
+
+              <div class="form-group">
+                <label for="set-bio">Giới thiệu</label>
+                <textarea id="set-bio" class="form-control" rows="4" placeholder="Giới thiệu ngắn về bạn" formControlName="bio"></textarea>
+              </div>
+
+              <app-list-errors [errors]="profileErrors()" />
+              <div class="settings-actions">
+                <button class="btn btn-primary" type="submit" [disabled]="profileForm.invalid || uploading()">
+                  {{ savingProfile() ? 'Đang lưu...' : 'Lưu hồ sơ' }}
+                </button>
+              </div>
             </fieldset>
+          </form>
+        </section>
 
-            <fieldset class="form-group">
-              <input
-                class="form-control form-control-lg"
-                type="text"
-                placeholder="Tên người dùng"
-                formControlName="username"
-                name="username"
-              />
+        <!-- 2. Tài khoản -->
+        <section class="settings-card" id="tai-khoan" aria-labelledby="tai-khoan-title">
+          <h2 id="tai-khoan-title">Tài khoản</h2>
+          <form [formGroup]="accountForm" (ngSubmit)="saveAccount()">
+            <fieldset [disabled]="savingAccount()">
+              <div class="form-group">
+                <label for="set-email">Email</label>
+                <input id="set-email" class="form-control" type="email" placeholder="Email" formControlName="email" autocomplete="email" />
+              </div>
+              <div class="settings-grid">
+                <div class="form-group">
+                  <label for="set-pass">Mật khẩu mới</label>
+                  <input id="set-pass" class="form-control" type="password" placeholder="Mật khẩu mới" formControlName="password" autocomplete="new-password" />
+                </div>
+                <div class="form-group">
+                  <label for="set-pass2">Nhập lại mật khẩu</label>
+                  <input id="set-pass2" class="form-control" type="password" placeholder="Nhập lại mật khẩu" formControlName="confirm" autocomplete="new-password" />
+                </div>
+              </div>
+              <p class="hint">Để trống nếu không muốn đổi mật khẩu. Mật khẩu mới cần tối thiểu 8 ký tự.</p>
+              @if (accountForm.errors?.['tooShort'] && accountForm.controls.password.dirty) {
+                <p class="form-error" role="alert">Mật khẩu mới cần tối thiểu 8 ký tự.</p>
+              } @else if (accountForm.errors?.['mismatch'] && accountForm.controls.confirm.dirty) {
+                <p class="form-error" role="alert">Hai ô mật khẩu chưa khớp nhau.</p>
+              }
+              @if (accountForm.controls.email.invalid && accountForm.controls.email.dirty) {
+                <p class="form-error" role="alert">Email chưa đúng định dạng.</p>
+              }
+              <app-list-errors [errors]="accountErrors()" />
+              <div class="settings-actions">
+                <button class="btn btn-primary" type="submit" [disabled]="accountForm.invalid">
+                  {{ savingAccount() ? 'Đang lưu...' : 'Lưu tài khoản' }}
+                </button>
+              </div>
             </fieldset>
+          </form>
+        </section>
 
-            <fieldset class="form-group">
-              <textarea
-                class="form-control form-control-lg"
-                rows="8"
-                placeholder="Giới thiệu ngắn về bạn"
-                formControlName="bio"
-                name="bio"
-              >
-              </textarea>
-            </fieldset>
+        <!-- 3. Giao diện -->
+        <section class="settings-card" id="giao-dien" aria-labelledby="giao-dien-title">
+          <h2 id="giao-dien-title">Giao diện</h2>
+          <div class="settings-row">
+            <span class="settings-label" id="lbl-theme">Chủ đề</span>
+            <div class="seg" role="radiogroup" aria-labelledby="lbl-theme">
+              @for (t of themes; track t[0]) {
+                <label class="seg-item" [class.active]="prefs.theme() === t[0]">
+                  <input type="radio" name="theme" [value]="t[0]" [checked]="prefs.theme() === t[0]" (change)="setTheme(t[0])" />
+                  {{ t[1] }}
+                </label>
+              }
+            </div>
+          </div>
+          <div class="settings-row">
+            <span class="settings-label" id="lbl-font">Cỡ chữ khi đọc bài</span>
+            <div class="seg" role="radiogroup" aria-labelledby="lbl-font">
+              @for (f of fontSizes; track f[0]) {
+                <label class="seg-item" [class.active]="prefs.fontSize() === f[0]">
+                  <input type="radio" name="font" [value]="f[0]" [checked]="prefs.fontSize() === f[0]" (change)="setFontSize(f[0])" />
+                  {{ f[1] }}
+                </label>
+              }
+            </div>
+          </div>
+          <p class="hint">Lưu trong trình duyệt này.</p>
+        </section>
 
-            <fieldset class="form-group">
-              <input
-                class="form-control form-control-lg"
-                type="email"
-                placeholder="Email"
-                formControlName="email"
-                name="email"
-              />
-            </fieldset>
+        <!-- 4. Đọc bài -->
+        <section class="settings-card" id="doc-bai" aria-labelledby="doc-bai-title">
+          <h2 id="doc-bai-title">Đọc bài</h2>
+          <div class="settings-row">
+            <span class="settings-label" id="lbl-size">Số bài mỗi trang</span>
+            <div class="seg" role="radiogroup" aria-labelledby="lbl-size">
+              @for (n of pageSizes; track n) {
+                <label class="seg-item" [class.active]="prefs.pageSize() === n">
+                  <input type="radio" name="size" [value]="n" [checked]="prefs.pageSize() === n" (change)="setPageSize(n)" />
+                  {{ n }}
+                </label>
+              }
+            </div>
+          </div>
+          <p class="hint">Áp dụng cho trang chủ và trang cá nhân.</p>
+        </section>
 
-            <fieldset class="form-group">
-              <input
-                class="form-control form-control-lg"
-                type="password"
-                placeholder="Mật khẩu mới"
-                formControlName="password"
-                name="password"
-              />
-            </fieldset>
+        <!-- 5. Thông báo -->
+        <section class="settings-card" id="thong-bao" aria-labelledby="thong-bao-title">
+          <h2 id="thong-bao-title">Thông báo</h2>
+          <label class="switch-row">
+            <input type="checkbox" [checked]="prefs.pollNotifications()" (change)="setPoll($any($event.target).checked)" />
+            <span>
+              <b>Kiểm tra thông báo định kỳ</b>
+              <small>Tự cập nhật số trên chuông mỗi 30 giây.</small>
+            </span>
+          </label>
+          <label class="switch-row">
+            <input type="checkbox" [checked]="prefs.feedNotifier()" (change)="setFeedNotifier($any($event.target).checked)" />
+            <span>
+              <b>Thông báo bài mới</b>
+              <small>Báo khi người bạn theo dõi đăng bài mới.</small>
+            </span>
+          </label>
+        </section>
 
-            <button class="btn btn-lg btn-primary pull-xs-right" type="submit">Cập nhật</button>
-          </fieldset>
-        </form>
-
-        <!-- Line break for logout button -->
-        <hr />
-
-        <button class="btn btn-outline-danger" (click)="logout()">Đăng xuất</button>
+        <!-- 6. Dữ liệu và phiên đăng nhập -->
+        <section class="settings-card" id="du-lieu" aria-labelledby="du-lieu-title">
+          <h2 id="du-lieu-title">Dữ liệu và phiên đăng nhập</h2>
+          <div class="settings-row">
+            <span>
+              <b>Lịch sử "Đã xem gần đây"</b>
+              <small class="d-block">{{ library.history().length }} bài, lưu trong trình duyệt này.</small>
+            </span>
+            <button type="button" class="btn btn-sm btn-outline-secondary" (click)="clearHistory()" [disabled]="!library.history().length">
+              Xoá lịch sử
+            </button>
+          </div>
+          <div class="settings-row">
+            <span><b>Đăng xuất</b> <small class="d-block">Thoát tài khoản trên trình duyệt này.</small></span>
+            <button type="button" class="btn btn-sm btn-outline-danger" (click)="logout()">Đăng xuất</button>
+          </div>
+        </section>
       </div>
     </div>
   </div>

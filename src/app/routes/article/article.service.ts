@@ -5,6 +5,7 @@ import profileMapper from '../profile/profile.utils';
 import articleMapper from './article.mapper';
 import { Tag } from '../tag/tag.model';
 import { notify } from '../social/social.service';
+import { resolveCoverImage } from '../image/image.service';
 
 const buildFindAllQuery = (query: any, id: number | undefined) => {
   const queries: any = [];
@@ -164,6 +165,8 @@ export const createArticle = async (article: any, id: number) => {
   }
 
   const slug = `${slugify(title)}-${id}`;
+  // v3.1.0: ảnh bìa (chỉ nhận ảnh do chính tác giả tải lên)
+  const coverImageId = await resolveCoverImage(article.coverImage, id);
 
   const existingTitle = await prisma.article.findUnique({
     where: {
@@ -188,6 +191,7 @@ export const createArticle = async (article: any, id: number) => {
       description,
       body,
       slug,
+      ...(coverImageId ? { coverImage: { connect: { id: coverImageId } } } : {}),
       tagList: {
         connectOrCreate: tags.map((tag: string) => ({
           create: { name: tag },
@@ -320,6 +324,9 @@ export const updateArticle = async (article: any, slug: string, id: number) => {
     }
   }
 
+  // v3.1.0: undefined = giữ nguyên, null = gỡ ảnh bìa, "/api/images/<id>" = đổi ảnh bìa
+  const coverImageId = await resolveCoverImage(article.coverImage, id);
+
   const tagList =
     Array.isArray(article.tagList) && article.tagList?.length
       ? article.tagList.map((tag: string) => ({
@@ -339,6 +346,8 @@ export const updateArticle = async (article: any, slug: string, id: number) => {
       ...(article.body ? { body: article.body } : {}),
       ...(article.description ? { description: article.description } : {}),
       ...(newSlug ? { slug: newSlug } : {}),
+      ...(coverImageId === null ? { coverImage: { disconnect: true } } : {}),
+      ...(coverImageId ? { coverImage: { connect: { id: coverImageId } } } : {}),
       updatedAt: new Date(),
       tagList: {
         connectOrCreate: tagList,
@@ -581,6 +590,7 @@ export const favoriteArticle = async (slugPayload: string, id: number) => {
     tagList: article?.tagList.map((tag: Tag) => tag.name),
     favorited: article.favoritedBy.some((favorited: any) => favorited.id === id),
     favoritesCount: _count?.favoritedBy,
+    coverImage: article.coverImageId ? `/api/images/${article.coverImageId}` : null,
   };
 
   await notify('favorite', (article as any).authorId, id, (article as any).id);
@@ -629,6 +639,7 @@ export const unfavoriteArticle = async (slugPayload: string, id: number) => {
     tagList: article?.tagList.map((tag: Tag) => tag.name),
     favorited: article.favoritedBy.some((favorited: any) => favorited.id === id),
     favoritesCount: _count?.favoritedBy,
+    coverImage: article.coverImageId ? `/api/images/${article.coverImageId}` : null,
   };
 
   return result;

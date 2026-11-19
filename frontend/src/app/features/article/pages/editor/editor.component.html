@@ -26,8 +26,29 @@
               />
             </fieldset>
 
+            <!-- v3.1.0: ảnh bìa -->
+            @if (imageApi() !== false) {
+              <fieldset class="form-group cover-box">
+                <span class="cover-label">Ảnh bìa</span>
+                @if (coverImage()) {
+                  <img class="cover-preview" [src]="coverImage()" alt="Xem trước ảnh bìa" />
+                }
+                <div class="cover-actions">
+                  <input #coverFile type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden (change)="pickCover(coverFile)" />
+                  <button type="button" class="btn btn-sm btn-outline-secondary" (click)="coverFile.click()" [disabled]="uploading()">
+                    <i class="ion-image"></i> {{ coverImage() ? 'Đổi ảnh bìa' : 'Tải ảnh bìa lên' }}
+                  </button>
+                  @if (coverImage()) {
+                    <button type="button" class="btn btn-sm btn-outline-danger" (click)="removeCover()"><i class="ion-trash-a"></i> Gỡ ảnh bìa</button>
+                  }
+                  <small>JPEG, PNG, WebP hoặc GIF, tối đa 2 MB.</small>
+                </div>
+              </fieldset>
+            }
+
             <fieldset class="form-group">
               <textarea
+                #bodyArea
                 class="form-control"
                 formControlName="body"
                 name="body"
@@ -37,10 +58,28 @@
               </textarea>
               <div class="editor-meta">
                 <span>{{ words() }} từ · khoảng {{ minutes() }} phút đọc</span>
-                <button type="button" class="btn btn-sm btn-outline-secondary" (click)="preview.set(!preview())">
-                  {{ preview() ? 'Ẩn xem trước' : 'Xem trước' }}
-                </button>
+                <span class="editor-tools">
+                  @if (imageApi() !== false) {
+                    <input #bodyFile type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden (change)="insertImage(bodyFile, bodyArea)" />
+                    <button type="button" class="btn btn-sm btn-outline-secondary" (click)="bodyFile.click()" [disabled]="uploading()">
+                      <i class="ion-image"></i> Chèn ảnh
+                    </button>
+                  }
+                  <button type="button" class="btn btn-sm btn-outline-secondary" (click)="preview.set(!preview())">
+                    {{ preview() ? 'Ẩn xem trước' : 'Xem trước' }}
+                  </button>
+                </span>
               </div>
+              @if (uploading()) {
+                <div class="upload-bar" role="progressbar" [attr.aria-valuenow]="uploadPercent()" aria-valuemin="0" aria-valuemax="100"
+                     aria-label="Đang tải ảnh lên">
+                  <span [style.width.%]="uploadPercent()"></span>
+                </div>
+                <small>Đang tải ảnh lên... {{ uploadPercent() }}%</small>
+              }
+              @if (uploadError()) {
+                <p class="form-error" role="alert">{{ uploadError() }}</p>
+              }
               @if (preview()) {
                 <div class="editor-preview" [innerHTML]="body() | markdown | async"></div>
               }

@@ -155,7 +155,7 @@ export class UserService {
     }
   }
 
-  update(user: Partial<User>): Observable<{ user: User }> {
+  update(user: Partial<User> & { password?: string }): Observable<{ user: User }> {
     return this.http.put<{ user: User }>('/user', { user }).pipe(
       tap(({ user }) => {
         this.currentUserSubject.next(user);

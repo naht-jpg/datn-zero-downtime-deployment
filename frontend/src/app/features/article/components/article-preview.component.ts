@@ -15,17 +15,22 @@ import { FavoriteButtonComponent } from './favorite-button.component';
         </app-favorite-button>
       </app-article-meta>
 
-      <a [routerLink]="['/article', article().slug]" class="preview-link">
-        <h1>{{ article().title }}</h1>
-        <p>{{ article().description }}</p>
-        <span>Đọc tiếp...</span>
-        <ul class="tag-list">
-          @for (tag of article().tagList; track tag) {
-            <li class="tag-default tag-pill tag-outline">
-              {{ tag }}
-            </li>
-          }
-        </ul>
+      <a [routerLink]="['/article', article().slug]" class="preview-link" [class.has-cover]="!!article().coverImage">
+        <div class="preview-body">
+          <h1>{{ article().title }}</h1>
+          <p>{{ article().description }}</p>
+          <span>Đọc tiếp...</span>
+          <ul class="tag-list">
+            @for (tag of article().tagList; track tag) {
+              <li class="tag-default tag-pill tag-outline">
+                {{ tag }}
+              </li>
+            }
+          </ul>
+        </div>
+        @if (article().coverImage) {
+          <img class="preview-cover" [src]="article().coverImage" alt="" loading="lazy" decoding="async" width="120" height="80" />
+        }
       </a>
     </div>
   `,

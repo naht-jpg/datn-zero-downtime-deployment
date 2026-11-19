@@ -4,7 +4,9 @@ import {
   addBookmark,
   createReport,
   getBookmarks,
+  getFollowList,
   getNotifications,
+  getProfileStats,
   getSiteStats,
   getTrending,
   getUnreadCount,
@@ -76,6 +78,21 @@ router.get('/reports', auth.required, wrap(async (req, res) => {
 /** PUT /api/reports/:id  body: { report: { status: resolved|dismissed, removeContent?: boolean } }  (quản trị viên) */
 router.put('/reports/:id', auth.required, wrap(async (req, res) => {
   res.json({ report: await resolveReport(Number(req.params.id), req.body?.report, uid(req)) });
+}));
+
+/** v3.1.0: GET /api/profiles/:username/stats */
+router.get('/profiles/:username/stats', auth.optional, wrap(async (req, res) => {
+  res.json({ stats: await getProfileStats(req.params.username) });
+}));
+
+/** v3.1.0: GET /api/profiles/:username/followers?offset&limit */
+router.get('/profiles/:username/followers', auth.optional, wrap(async (req, res) => {
+  res.json(await getFollowList(req.params.username, 'followers', Number(req.query.offset) || 0, Number(req.query.limit) || 20, req.auth?.user?.id));
+}));
+
+/** v3.1.0: GET /api/profiles/:username/following?offset&limit */
+router.get('/profiles/:username/following', auth.optional, wrap(async (req, res) => {
+  res.json(await getFollowList(req.params.username, 'following', Number(req.query.offset) || 0, Number(req.query.limit) || 20, req.auth?.user?.id));
 }));
 
 /** GET /api/stats */

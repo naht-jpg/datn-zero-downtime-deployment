@@ -1,32 +1,32 @@
-import { Injectable, signal } from '@angular/core';
+import { DestroyRef, Injectable, computed, effect, inject, signal } from '@angular/core';
+import { PreferencesService } from '../../core/preferences.service';
 
-/** Chế độ sáng/tối, nhớ lựa chọn trong trình duyệt. */
+/**
+ * Chế độ sáng/tối. Lựa chọn (Sáng / Tối / Theo hệ thống) lưu trong PreferencesService;
+ * nút nổi ở góc và mục trong menu tài khoản đều gọi toggle() nên luôn đồng bộ với trang Cài đặt.
+ */
 @Injectable({ providedIn: 'root' })
 export class ThemeService {
-  readonly dark = signal(false);
+  private prefs = inject(PreferencesService);
+  private systemDark = signal(false);
+  readonly dark = computed(() => {
+    const t = this.prefs.theme();
+    return t === 'dark' || (t === 'system' && this.systemDark());
+  });
 
   constructor() {
-    let saved: string | null = null;
-    try {
-      saved = localStorage.getItem('conduit.theme');
-    } catch {
-      /* bỏ qua */
+    if (typeof matchMedia !== 'undefined') {
+      const mq = matchMedia('(prefers-color-scheme: dark)');
+      this.systemDark.set(mq.matches);
+      const onChange = (e: MediaQueryListEvent) => this.systemDark.set(e.matches);
+      mq.addEventListener?.('change', onChange);
+      inject(DestroyRef).onDestroy(() => mq.removeEventListener?.('change', onChange));
     }
-    const prefersDark = typeof matchMedia !== 'undefined' && matchMedia('(prefers-color-scheme: dark)').matches;
-    this.apply(saved ? saved === 'dark' : prefersDark);
+    effect(() => document.body.classList.toggle('dark', this.dark()));
   }
 
+  /** Đổi sang chế độ ngược lại với chế độ đang hiển thị. */
   toggle(): void {
-    this.apply(!this.dark());
-    try {
-      localStorage.setItem('conduit.theme', this.dark() ? 'dark' : 'light');
-    } catch {
-      /* bỏ qua */
-    }
-  }
-
-  private apply(dark: boolean) {
-    this.dark.set(dark);
-    document.body.classList.toggle('dark', dark);
+    this.prefs.update({ theme: this.dark() ? 'light' : 'dark' });
   }
 }

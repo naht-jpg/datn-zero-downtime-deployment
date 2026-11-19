@@ -30,6 +30,7 @@ import { Title } from '@angular/platform-browser';
 import { LibraryService } from '../../../extras/library.service';
 import { readingMinutes, wordCount } from '../../../extras/text.utils';
 import { computed } from '@angular/core';
+import { onAvatarError } from '../../../../shared/avatar';
 
 @Component({
   selector: 'app-article-page',
@@ -70,6 +71,7 @@ export default class ArticleComponent implements OnInit {
   destroyRef = inject(DestroyRef);
   private library = inject(LibraryService);
   copied = signal(false);
+  readonly onAvatarError = onAvatarError;
   progress = signal(0);
   private ui = inject(UiStateService);
   private title = inject(Title);

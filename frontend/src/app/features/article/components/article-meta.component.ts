@@ -3,13 +3,15 @@ import { Article } from '../models/article.model';
 import { RouterLink } from '@angular/router';
 import { DatePipe } from '@angular/common';
 import { DefaultImagePipe } from '../../../shared/pipes/default-image.pipe';
+import { onAvatarError } from '../../../shared/avatar';
 
 @Component({
   selector: 'app-article-meta',
   template: `
     <div class="article-meta">
       <a [routerLink]="['/profile', article.author.username]">
-        <img loading="lazy" decoding="async" [src]="article.author.image | defaultImage" />
+        <img loading="lazy" decoding="async" [src]="article.author.image | defaultImage: article.author.username"
+             [alt]="article.author.username" (error)="onAvatarError($event, article.author.username)" />
       </a>
 
       <div class="info">
@@ -29,4 +31,5 @@ import { DefaultImagePipe } from '../../../shared/pipes/default-image.pipe';
 })
 export class ArticleMetaComponent {
   @Input() article!: Article;
+  readonly onAvatarError = onAvatarError;
 }

@@ -29,14 +29,14 @@ import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, signal } from '@
         border-radius: 999px;
         font-size: 0.8rem;
         color: #fff;
-        background: #555;
+        background: #3d444d;
         box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
         display: flex;
         align-items: center;
         gap: 6px;
       }
       .server-badge[data-color='blue'] { background: #1d6fd1; }
-      .server-badge[data-color='green'] { background: #2e8b3a; }
+      .server-badge[data-color='green'] { background: #2e7d32; }
       .server-badge.down { background: #c0392b; }
       .dot { width: 8px; height: 8px; border-radius: 50%; background: #fff; }
     `,

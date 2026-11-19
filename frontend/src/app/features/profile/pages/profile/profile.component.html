@@ -9,51 +9,74 @@
     </div>
   }
   @if (profile(); as p) {
-    <div class="user-info">
+    <div class="profile-hero">
       <div class="container">
-        <div class="row">
-          <div class="col-xs-12 col-md-10 offset-md-1">
-            <img [src]="p.image | defaultImage" class="user-img" />
-            <h4>{{ p.username }}</h4>
-            <p>{{ p.bio ?? '' }}</p>
-            @if (!isUser()) {
-              <app-follow-button [profile]="p" (toggle)="onToggleFollowing($event)" />
+        <div class="profile-head">
+          <img [src]="p.image | defaultImage: p.username" class="profile-avatar" [alt]="'Ảnh đại diện của ' + p.username"
+               (error)="onAvatarError($event, p.username)" />
+          <div class="profile-id">
+            <h1 class="profile-name">{{ p.username }}</h1>
+            @if (p.bio) {
+              <p class="profile-bio">{{ p.bio }}</p>
             }
-            @if (isUser()) {
-              <a [routerLink]="['/settings']" class="btn btn-sm btn-outline-secondary action-btn">
-                <i class="ion-gear-a"></i> Sửa hồ sơ
-              </a>
+            @if (stats(); as s) {
+              <p class="profile-joined"><i class="ion-calendar"></i> Tham gia từ tháng {{ s.joinedAt | date: 'MM/yyyy' }}</p>
             }
+            <div class="profile-actions">
+              @if (isUser()) {
+                <a [routerLink]="['/settings']" class="btn btn-sm btn-outline-secondary"><i class="ion-gear-a"></i> Sửa hồ sơ</a>
+              } @else {
+                <app-follow-button [profile]="p" (toggle)="onToggleFollowing($event)" />
+              }
+              <button type="button" class="btn btn-sm btn-outline-secondary" (click)="share()"><i class="ion-share"></i> Chia sẻ hồ sơ</button>
+            </div>
           </div>
         </div>
+
+        @if (stats(); as s) {
+          <ul class="profile-stats">
+            <li><b>{{ s.articlesCount | number }}</b><span>Bài viết</span></li>
+            <li>
+              <a [routerLink]="['/profile', p.username, 'followers']"><b>{{ s.followersCount | number }}</b><span>Người theo dõi</span></a>
+            </li>
+            <li>
+              <a [routerLink]="['/profile', p.username, 'following']"><b>{{ s.followingCount | number }}</b><span>Đang theo dõi</span></a>
+            </li>
+            <li><b>{{ s.favoritesReceived | number }}</b><span>Lượt thích nhận được</span></li>
+            <li><b>{{ s.viewsReceived | number }}</b><span>Lượt xem</span></li>
+          </ul>
+        }
       </div>
     </div>
 
     <div class="container">
       <div class="row">
         <div class="col-xs-12 col-md-10 offset-md-1">
-          <div class="articles-toggle">
+          <div class="articles-toggle profile-tabs">
             <ul class="nav nav-pills outline-active">
               <li class="nav-item">
-                <a
-                  class="nav-link"
-                  routerLinkActive="active"
-                  [routerLinkActiveOptions]="{ exact: true }"
-                  [routerLink]="['/profile', p.username]"
-                >
+                <a class="nav-link" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" [routerLink]="['/profile', p.username]">
                   Bài viết
                 </a>
               </li>
               <li class="nav-item">
-                <a
-                  class="nav-link"
-                  routerLinkActive="active"
-                  [routerLinkActiveOptions]="{ exact: true }"
-                  [routerLink]="['/profile', p.username, 'favorites']"
-                >
+                <a class="nav-link" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" [routerLink]="['/profile', p.username, 'favorites']">
                   Bài đã thích
                 </a>
               </li>
+              @if (stats()) {
+                <li class="nav-item">
+                  <a class="nav-link" routerLinkActive="active" [routerLink]="['/profile', p.username, 'followers']">Người theo dõi</a>
+                </li>
+                <li class="nav-item">
+                  <a class="nav-link" routerLinkActive="active" [routerLink]="['/profile', p.username, 'following']">Đang theo dõi</a>
+                </li>
+                @if (isUser()) {
+                  <li class="nav-item">
+                    <a class="nav-link" routerLinkActive="active" [routerLink]="['/profile', p.username, 'bookmarks']">Đọc sau</a>
+                  </li>
+                }
+              }
             </ul>
           </div>
 

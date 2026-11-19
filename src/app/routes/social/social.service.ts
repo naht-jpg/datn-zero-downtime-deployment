@@ -220,6 +220,70 @@ export const resolveReport = async (id: number, input: any, userId: number) => {
   return { id, status };
 };
 
+// ---------- v3.1.0: trang cá nhân (số liệu, người theo dõi, đang theo dõi) ----------
+
+const findUserByName = async (username: string) => {
+  const user = await prisma.user.findUnique({
+    where: { username },
+    select: { id: true, createdAt: true, _count: { select: { followedBy: true, following: true, articles: true } } },
+  });
+  if (!user) throw new HttpException(404, { errors: { profile: ['not found'] } });
+  return user;
+};
+
+export const getProfileStats = async (username: string) => {
+  const user = await findUserByName(username);
+  const [articles, viewsReceived] = await Promise.all([
+    prisma.article.findMany({ where: { authorId: user.id }, select: { _count: { select: { favoritedBy: true } } } }),
+    prisma.articleView.count({ where: { article: { authorId: user.id } } }),
+  ]);
+  return {
+    articlesCount: user._count.articles,
+    followersCount: user._count.followedBy,
+    followingCount: user._count.following,
+    favoritesReceived: articles.reduce((sum: number, a: any) => sum + a._count.favoritedBy, 0),
+    viewsReceived,
+    joinedAt: user.createdAt,
+  };
+};
+
+/** kind = followers: những người theo dõi username; following: những người username đang theo dõi. */
+export const getFollowList = async (
+  username: string,
+  kind: 'followers' | 'following',
+  offset: number,
+  limit: number,
+  viewerId?: number,
+) => {
+  const user = await findUserByName(username);
+  const where = kind === 'followers' ? { following: { some: { id: user.id } } } : { followedBy: { some: { id: user.id } } };
+  const [rows, profilesCount] = await Promise.all([
+    prisma.user.findMany({
+      where,
+      orderBy: { username: 'asc' },
+      skip: Math.max(0, offset),
+      take: Math.min(Math.max(1, limit), 50),
+      select: {
+        username: true,
+        bio: true,
+        image: true,
+        // chỉ cần biết người đang đăng nhập có theo dõi người này không
+        followedBy: { where: { id: viewerId ?? -1 }, select: { id: true } },
+      },
+    }),
+    prisma.user.count({ where }),
+  ]);
+  return {
+    profiles: rows.map((u: any) => ({
+      username: u.username,
+      bio: u.bio,
+      image: u.image,
+      following: !!viewerId && u.followedBy.length > 0,
+    })),
+    profilesCount,
+  };
+};
+
 // ---------- Thống kê cho trang Khám phá ----------
 
 export const getSiteStats = async () => {

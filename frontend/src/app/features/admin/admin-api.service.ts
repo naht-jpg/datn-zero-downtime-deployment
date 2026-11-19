@@ -13,6 +13,8 @@ export interface AdminOverview {
   views24h: number;
   bookmarks: number;
   notifications: number;
+  images?: number; // v3.1.0
+  imagesBytes?: number; // v3.1.0
   days: { date: string; articles: number; comments: number }[];
 }
 export interface AdminUser {

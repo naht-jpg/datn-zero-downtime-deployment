@@ -1,43 +1,25 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
-import { ArticleListComponent } from '../../article/components/article-list.component';
-import { ProfileService } from '../services/profile.service';
-import { Profile } from '../models/profile.model';
-import { ArticleListConfig } from '../../article/models/article-list-config.model';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ArticleListComponent } from '../../article/components/article-list.component';
+import { ArticleListConfig } from '../../article/models/article-list-config.model';
 
 @Component({
   selector: 'app-profile-favorites',
   template: `@if (favoritesConfig()) {
-    <app-article-list [limit]="10" [config]="favoritesConfig()!" />
+    <app-article-list [config]="favoritesConfig()!" />
   }`,
   imports: [ArticleListComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export default class ProfileFavoritesComponent implements OnInit {
-  profile = signal<Profile | null>(null);
   favoritesConfig = signal<ArticleListConfig | null>(null);
-  destroyRef = inject(DestroyRef);
-
-  constructor(
-    private route: ActivatedRoute,
-    private readonly profileService: ProfileService,
-  ) {}
+  private route = inject(ActivatedRoute);
+  private destroyRef = inject(DestroyRef);
 
   ngOnInit() {
-    this.profileService
-      .get(this.route.parent?.snapshot.params['username'])
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (profile: Profile) => {
-          this.profile.set(profile);
-          this.favoritesConfig.set({
-            type: 'all',
-            filters: {
-              favorited: profile.username,
-            },
-          });
-        },
-      });
+    (this.route.parent ?? this.route).paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(p => {
+      this.favoritesConfig.set({ type: 'all', filters: { favorited: p.get('username') || '' } });
+    });
   }
 }

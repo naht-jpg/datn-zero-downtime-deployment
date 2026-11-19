@@ -2,10 +2,11 @@
   <div class="container">
     <a class="logo-font" routerLink="/"><img src="assets/conduit-logo.svg" alt="Conduit" class="footer-logo" /></a>
     <span class="attribution">
-      &copy; {{ today | date: 'yyyy' }} Conduit · Mạng xã hội chia sẻ bài viết.
+      &copy; {{ today | date: 'yyyy' }} Conduit · Mạng xã hội chia sẻ kiến thức và kinh nghiệm.
     </span>
   </div>
-  <button class="theme-toggle theme-fab" type="button" (click)="theme.toggle()" [title]="theme.dark() ? 'Chuyển sang chế độ sáng' : 'Chuyển sang chế độ tối'">
+  <button class="theme-toggle theme-fab" type="button" (click)="theme.toggle()" [title]="theme.dark() ? 'Chuyển sang chế độ sáng' : 'Chuyển sang chế độ tối'"
+          [attr.aria-label]="theme.dark() ? 'Chuyển sang chế độ sáng' : 'Chuyển sang chế độ tối'">
     <i [class]="theme.dark() ? 'ion-ios-sunny' : 'ion-ios-moon'"></i>
   </button>
 </footer>

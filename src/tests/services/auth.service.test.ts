@@ -1,6 +1,6 @@
 import * as bcrypt from 'bcryptjs';
+import prismaMock from '../prisma-mock'; // import trước service để prisma-client được thay bằng bản giả
 import { createUser, getCurrentUser, login, updateUser } from '../../app/routes/auth/auth.service';
-import prismaMock from '../prisma-mock';
 
 describe('AuthService', () => {
   describe('createUser', () => {
@@ -22,6 +22,9 @@ describe('AuthService', () => {
         image: null,
         token: '',
         demo: false,
+        role: 'user',
+        isLocked: false,
+        createdAt: new Date(),
       };
 
       // When
@@ -92,6 +95,9 @@ describe('AuthService', () => {
         image: null,
         token: '',
         demo: false,
+        role: 'user',
+        isLocked: false,
+        createdAt: new Date(),
       };
 
       // When
@@ -122,6 +128,9 @@ describe('AuthService', () => {
         image: null,
         token: '',
         demo: false,
+        role: 'user',
+        isLocked: false,
+        createdAt: new Date(),
       };
 
       // When
@@ -188,6 +197,9 @@ describe('AuthService', () => {
         image: null,
         token: '',
         demo: false,
+        role: 'user',
+        isLocked: false,
+        createdAt: new Date(),
       };
 
       // When
@@ -213,6 +225,9 @@ describe('AuthService', () => {
         image: null,
         token: '',
         demo: false,
+        role: 'user',
+        isLocked: false,
+        createdAt: new Date(),
       };
 
       // When
@@ -242,6 +257,9 @@ describe('AuthService', () => {
         image: null,
         token: '',
         demo: false,
+        role: 'user',
+        isLocked: false,
+        createdAt: new Date(),
       };
 
       // When
@@ -249,6 +267,31 @@ describe('AuthService', () => {
 
       // Then
       await expect(updateUser(user, user.id)).resolves.toHaveProperty('token');
+    });
+
+    // v3.1.0: chỉ image và bio được rỗng
+    test('should throw 422 when email is empty', async () => {
+      await expect(updateUser({ email: '  ' }, 123)).rejects.toHaveProperty('errorCode', 422);
+      expect(prismaMock.user.update).not.toHaveBeenCalled();
+    });
+
+    test('should throw 422 when username is empty', async () => {
+      await expect(updateUser({ username: '' }, 123)).rejects.toHaveProperty('errorCode', 422);
+      expect(prismaMock.user.update).not.toHaveBeenCalled();
+    });
+
+    test('should keep password, clear image and bio when they are empty', async () => {
+      // @ts-ignore
+      prismaMock.user.update.mockResolvedValue({ id: 123, username: 'RealWorld', email: 'realworld@me', bio: null, image: null, role: 'user' });
+
+      await updateUser({ password: '', image: '', bio: '' }, 123);
+
+      const data = (prismaMock.user.update.mock.calls[0][0] as any).data;
+      expect(data).not.toHaveProperty('password');
+      expect(data).not.toHaveProperty('email');
+      expect(data).not.toHaveProperty('username');
+      expect(data.image).toBeNull();
+      expect(data.bio).toBeNull();
     });
   });
 });

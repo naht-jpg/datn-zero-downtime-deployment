@@ -13,4 +13,5 @@ export interface Article {
   author: Profile;
   viewsCount?: number; // v3.0.0
   bookmarked?: boolean; // v3.0.0
+  coverImage?: string | null; // v3.1.0: "/api/images/<id>"
 }

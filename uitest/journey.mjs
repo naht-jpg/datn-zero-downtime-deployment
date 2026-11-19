@@ -90,7 +90,8 @@ async function runUser(browser, n, acct, endAt) {
       await page.getByPlaceholder('Email').fill(acct.email);
       await page.getByPlaceholder('Mật khẩu').fill(PASSWORD);
       await page.locator('button[type=submit]').click();
-      await page.locator(`a[href="/profile/${acct.username}"]`).first().waitFor();
+      // đã đăng nhập: nút menu tài khoản (dropdown) có tên người dùng hiện trên thanh menu
+      await page.locator('.user-menu-toggle', { hasText: acct.username }).first().waitFor();
     });
     if (ok) break;
     await sleep(1000);

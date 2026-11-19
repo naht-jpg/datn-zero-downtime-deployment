@@ -13,8 +13,11 @@
     </div>
   }
   @if (article(); as a) {
-    <div class="banner">
+    <div class="banner" [class.has-cover]="!!a.coverImage">
       <div class="container">
+        @if (a.coverImage) {
+          <img class="article-cover" [src]="a.coverImage" alt="Ảnh bìa bài viết" decoding="async" />
+        }
         <h1>{{ a.title }}</h1>
         <p class="article-extra">
           <i class="ion-clock"></i> {{ minutes() }} phút đọc · {{ words() }} từ · {{ comments().length }} bình luận
@@ -125,7 +128,8 @@
                   <small class="hint">Ctrl + Enter để gửi nhanh</small>
                 </div>
                 <div class="card-footer">
-                  <img [src]="currentUser()?.image | defaultImage" class="comment-author-img" />
+                  <img [src]="currentUser()?.image | defaultImage: currentUser()?.username" class="comment-author-img" alt=""
+                       (error)="onAvatarError($event, currentUser()?.username || '')" />
                   <button class="btn btn-sm btn-primary" type="submit">Gửi bình luận</button>
                 </div>
               </fieldset>

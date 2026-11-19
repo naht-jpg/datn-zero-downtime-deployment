@@ -3,10 +3,12 @@ import { RouterLink } from '@angular/router';
 import { DatePipe } from '@angular/common';
 import { AppNotification, SocialApiService } from './social-api.service';
 import { NotificationService } from './notification.service';
+import { DefaultImagePipe } from '../../shared/pipes/default-image.pipe';
+import { onAvatarError } from '../../shared/avatar';
 
 @Component({
   selector: 'app-notifications-page',
-  imports: [RouterLink, DatePipe],
+  imports: [RouterLink, DatePipe, DefaultImagePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="container page extras-page">
@@ -26,7 +28,7 @@ import { NotificationService } from './notification.service';
         <ul class="notif-list">
           @for (n of items(); track n.id) {
             <li [class.unread]="!n.read" (click)="open(n)">
-              <img [src]="n.actor.image || 'assets/default-avatar.svg'" />
+              <img [src]="n.actor.image | defaultImage: n.actor.username" alt="" (error)="onAvatarError($event, n.actor.username)" />
               <div>
                 <a [routerLink]="['/profile', n.actor.username]">{{ n.actor.username }}</a>
                 @switch (n.type) {
@@ -54,6 +56,7 @@ export default class NotificationsComponent implements OnInit {
   private notifier = inject(NotificationService);
   items = signal<AppNotification[]>([]);
   state = signal<'loading' | 'ok' | 'unsupported' | 'error'>('loading');
+  readonly onAvatarError = onAvatarError;
 
   ngOnInit() {
     this.api.notifications().subscribe({

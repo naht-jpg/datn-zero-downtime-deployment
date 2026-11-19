@@ -2,11 +2,7 @@
   <div class="banner" *ifAuthenticated="false">
     <div class="container">
       <h1 class="logo-font"><img src="assets/conduit-logo.svg" alt="Conduit" class="banner-logo" /></h1>
-      <p>
-        Ứng dụng mẫu của đồ án "Nghiên cứu và xây dựng hệ thống triển khai ứng dụng không gián đoạn trên nền tảng Docker".<br />
-        Frontend mã nguồn mở <a href="https://github.com/realworld-apps/angular-realworld-example-app">Angular RealWorld</a>,
-        backend chạy hai phiên bản blue/green phía sau reverse proxy.
-      </p>
+      <p>Nơi mọi người chia sẻ kiến thức, kinh nghiệm và câu chuyện của mình.</p>
     </div>
   </div>
 
@@ -43,7 +39,6 @@
         </div>
 
         <app-article-list
-          [limit]="10"
           [config]="listConfig()"
           [currentPage]="currentPage()"
           [isFollowingFeed]="isFollowingFeed()"

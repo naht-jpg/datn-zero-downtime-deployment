@@ -14,11 +14,11 @@
         <li class="nav-item">
           <a class="nav-link" routerLink="/explore" routerLinkActive="active"><i class="ion-stats-bars"></i>&nbsp;Khám phá</a>
         </li>
-        <li class="nav-item">
-          <a class="nav-link" routerLink="/reading-list" routerLinkActive="active"><i class="ion-bookmark"></i>&nbsp;Đọc sau</a>
-        </li>
 
         @if (authState === 'unauthenticated') {
+          <li class="nav-item">
+            <a class="nav-link" routerLink="/reading-list" routerLinkActive="active"><i class="ion-bookmark"></i>&nbsp;Đọc sau</a>
+          </li>
           <li class="nav-item">
             <a class="nav-link" routerLink="/login" routerLinkActive="active">Đăng nhập</a>
           </li>
@@ -33,7 +33,7 @@
           </li>
           @if (notifications.supported()) {
             <li class="nav-item">
-              <a class="nav-link nav-bell" routerLink="/notifications" routerLinkActive="active" title="Thông báo">
+              <a class="nav-link nav-bell" routerLink="/notifications" routerLinkActive="active" title="Thông báo" aria-label="Thông báo">
                 <i class="ion-ios-bell"></i>
                 @if (notifications.unread() > 0) {
                   <span class="bell-count">{{ notifications.unread() > 99 ? '99+' : notifications.unread() }}</span>
@@ -48,21 +48,43 @@
               </a>
             </li>
           }
-          <li class="nav-item">
-            <a class="nav-link" routerLink="/settings" routerLinkActive="active"><i class="ion-gear-a"></i>&nbsp;Cài đặt</a>
-          </li>
           @if (authState === 'authenticated') {
             @if (currentUser$ | async; as currentUser) {
-              @if (currentUser.role === 'admin') {
-                <li class="nav-item">
-                  <a class="nav-link nav-admin" routerLink="/admin" routerLinkActive="active"><i class="ion-locked"></i>&nbsp;Quản trị</a>
-                </li>
-              }
-              <li class="nav-item">
-                <a class="nav-link" [routerLink]="['/profile', currentUser.username]" routerLinkActive="active">
-                  <img [src]="currentUser.image | defaultImage" class="user-pic" />
-                  {{ currentUser.username }}
-                </a>
+              <li class="nav-item user-menu" #menuRoot (focusout)="onFocusOut($event)">
+                <button
+                  #menuButton
+                  type="button"
+                  class="nav-link user-menu-toggle"
+                  aria-haspopup="menu"
+                  [attr.aria-expanded]="menuOpen()"
+                  aria-controls="user-menu-list"
+                  (click)="toggleMenu()"
+                  (keydown.arrowdown)="openMenu(true); $event.preventDefault()"
+                >
+                  <img [src]="currentUser.image | defaultImage: currentUser.username" class="user-pic" alt=""
+                       (error)="onAvatarError($event, currentUser.username)" />
+                  <span class="user-menu-name">{{ currentUser.username }}</span>
+                  <span class="user-menu-caret" aria-hidden="true">▾</span>
+                </button>
+                @if (menuOpen()) {
+                  <div id="user-menu-list" class="user-menu-list" role="menu" [style.--menu-top]="menuTop() + 'px'"
+                       (keydown)="onMenuKey($event)" (click)="onMenuClick($event)">
+                    <a role="menuitem" [routerLink]="['/profile', currentUser.username]"><i class="ion-person"></i> Trang cá nhân</a>
+                    <a role="menuitem" routerLink="/settings"><i class="ion-gear-a"></i> Cài đặt</a>
+                    <a role="menuitem" routerLink="/reading-list"><i class="ion-bookmark"></i> Đọc sau</a>
+                    @if (currentUser.role === 'admin') {
+                      <a role="menuitem" routerLink="/admin" class="nav-admin"><i class="ion-locked"></i> Quản trị</a>
+                    }
+                    <button role="menuitem" type="button" (click)="toggleTheme()">
+                      <i [class]="theme.dark() ? 'ion-ios-sunny' : 'ion-ios-moon'"></i>
+                      {{ theme.dark() ? 'Chế độ sáng' : 'Chế độ tối' }}
+                    </button>
+                    <div class="user-menu-sep" role="separator"></div>
+                    <button role="menuitem" type="button" class="user-menu-logout" (click)="logout()">
+                      <i class="ion-log-out"></i> Đăng xuất
+                    </button>
+                  </div>
+                }
               </li>
             }
           } @else {

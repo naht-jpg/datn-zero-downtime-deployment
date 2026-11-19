@@ -7,6 +7,7 @@ import { Comment } from '../models/comment.model';
 import { AsyncPipe, DatePipe } from '@angular/common';
 import { DefaultImagePipe } from '../../../shared/pipes/default-image.pipe';
 import { ReportButtonComponent } from '../../extras/report-button.component';
+import { onAvatarError } from '../../../shared/avatar';
 
 @Component({
   selector: 'app-article-comment',
@@ -20,7 +21,8 @@ import { ReportButtonComponent } from '../../extras/report-button.component';
         </div>
         <div class="card-footer">
           <a class="comment-author" [routerLink]="['/profile', comment.author.username]">
-            <img loading="lazy" decoding="async" [src]="comment.author.image | defaultImage" class="comment-author-img" />
+            <img loading="lazy" decoding="async" [src]="comment.author.image | defaultImage: comment.author.username" class="comment-author-img"
+              [alt]="comment.author.username" (error)="onAvatarError($event, comment.author.username)" />
           </a>
           &nbsp;
           <a class="comment-author" [routerLink]="['/profile', comment.author.username]">
@@ -48,6 +50,7 @@ export class ArticleCommentComponent {
   @Input() comment!: Comment;
   @Input() canReport = false;
   @Output() delete = new EventEmitter<boolean>();
+  readonly onAvatarError = onAvatarError;
 
   canModify$ = inject(UserService).currentUser.pipe(
     map((userData: User | null) => userData?.username === this.comment.author.username),

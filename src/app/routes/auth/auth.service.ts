@@ -158,8 +158,20 @@ export const getCurrentUser = async (id: number) => {
 };
 
 export const updateUser = async (userPayload: any, id: number) => {
-  const { email, username, password, image, bio } = userPayload;
+  const { image, bio } = userPayload;
+  // v3.1.0: không gửi trường nào thì giữ nguyên; gửi email/username rỗng là lỗi (chỉ image, bio được rỗng)
+  const email = userPayload.email === undefined ? undefined : String(userPayload.email ?? '').trim();
+  const username = userPayload.username === undefined ? undefined : String(userPayload.username ?? '').trim();
+  // mật khẩu rỗng nghĩa là không đổi (cắt khoảng trắng giống createUser và login)
+  const password = String(userPayload.password ?? '').trim();
   let hashedPassword;
+
+  if (email === '') {
+    throw new HttpException(422, { errors: { email: ['không được để trống'] } });
+  }
+  if (username === '') {
+    throw new HttpException(422, { errors: { 'tên người dùng': ['không được để trống'] } });
+  }
 
   if (password) {
     hashedPassword = await bcrypt.hash(password, 10);
@@ -173,8 +185,9 @@ export const updateUser = async (userPayload: any, id: number) => {
       ...(email ? { email } : {}),
       ...(username ? { username } : {}),
       ...(password ? { password: hashedPassword } : {}),
-      ...(image ? { image } : {}),
-      ...(bio ? { bio } : {}),
+      // v3.1.0: gửi chuỗi rỗng để gỡ ảnh đại diện / xoá giới thiệu (trước đây chuỗi rỗng bị bỏ qua)
+      ...(image !== undefined ? { image: image ? String(image) : null } : {}),
+      ...(bio !== undefined ? { bio: bio ? String(bio) : null } : {}),
     },
     select: {
       id: true,

@@ -27,6 +27,9 @@ model Article {
   bookmarks     Bookmark[]
   notifications Notification[]
   reports       Report[]
+  // v3.1.0: ảnh bìa (cột mới cho phép NULL)
+  coverImage    Image?        @relation("ArticleCover", fields: [coverImageId], references: [id], onDelete: SetNull)
+  coverImageId  Int?
 }
 
 model Comment {
@@ -70,6 +73,8 @@ model User {
   actedNotifications  Notification[] @relation("NotificationActor")
   bookmarks           Bookmark[]
   reports             Report[]       @relation("ReportReporter")
+  // v3.1.0
+  images              Image[]
 }
 
 // ---------- v3.0.0: các bảng mới (chỉ thêm, không sửa/xoá bảng cũ) ----------
@@ -129,4 +134,20 @@ model Report {
   commentId  Int?
 
   @@index([status])
+}
+
+// ---------- v3.1.0: bảng ảnh (chỉ thêm) ----------
+
+/// Ảnh người dùng tải lên (ảnh đại diện, ảnh trong bài, ảnh bìa). Lưu trong CSDL để blue và green cùng thấy.
+model Image {
+  id        Int       @id @default(autoincrement())
+  mime      String
+  size      Int
+  data      Bytes
+  createdAt DateTime  @default(now())
+  owner     User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  ownerId   Int
+  coverOf   Article[] @relation("ArticleCover")
+
+  @@index([ownerId])
 }

@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AdminApiService, AdminOverview, errorText } from './admin-api.service';
+import { formatBytes } from '../../shared/image-api.service';
 
 @Component({
   selector: 'app-admin-overview',
@@ -20,6 +21,9 @@ import { AdminApiService, AdminOverview, errorText } from './admin-api.service';
         <a class="stat-card" routerLink="/admin/comments"><b>{{ o.comments }}</b><span>bình luận</span></a>
         <div class="stat-card"><b>{{ o.views24h }}</b><span>lượt xem 24 giờ qua</span></div>
         <div class="stat-card"><b>{{ o.bookmarks }}</b><span>lượt lưu đọc sau</span></div>
+        @if (o.images !== undefined) {
+          <div class="stat-card"><b>{{ o.images }}</b><span>ảnh đã tải lên ({{ formatBytes(o.imagesBytes || 0) }})</span></div>
+        }
       </div>
 
       <h4>Hoạt động 14 ngày gần đây</h4>
@@ -45,6 +49,7 @@ export default class AdminOverviewComponent implements OnInit {
   o = signal<AdminOverview | null>(null);
   max = signal(0);
   error = signal('');
+  readonly formatBytes = formatBytes;
 
   ngOnInit() {
     this.api.overview().subscribe({

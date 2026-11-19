@@ -11,6 +11,8 @@ const articleMapper = (article: any, id?: number) => ({
   favorited: article.favoritedBy.some((item: any) => item.id === id),
   favoritesCount: article.favoritedBy.length,
   author: authorMapper(article.author, id),
+  // v3.1.0
+  coverImage: article.coverImageId ? `/api/images/${article.coverImageId}` : null,
 });
 
 export default articleMapper;

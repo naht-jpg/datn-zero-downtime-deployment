@@ -17,6 +17,21 @@ const routes: Routes = [
             path: 'favorites',
             loadComponent: () => import('./components/profile-favorites.component'),
           },
+          // v3.1.0
+          {
+            path: 'followers',
+            data: { kind: 'followers' },
+            loadComponent: () => import('./components/profile-follows.component'),
+          },
+          {
+            path: 'following',
+            data: { kind: 'following' },
+            loadComponent: () => import('./components/profile-follows.component'),
+          },
+          {
+            path: 'bookmarks',
+            loadComponent: () => import('./components/profile-bookmarks.component'),
+          },
         ],
       },
     ],

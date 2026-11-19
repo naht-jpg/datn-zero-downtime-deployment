@@ -44,3 +44,7 @@ deploy/
 nginx/conf.d/*.bak
 results/
 certbot/
+docs/
+CLAUDE.md
+.claude/
+frontend/.angular/

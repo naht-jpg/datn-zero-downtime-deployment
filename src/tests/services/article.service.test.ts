@@ -36,6 +36,9 @@ describe('ArticleService', () => {
         image: null,
         token: '',
         demo: false,
+        role: 'user',
+        isLocked: false,
+        createdAt: new Date(),
       };
 
       const mockedArticleResponse = {
@@ -47,6 +50,7 @@ describe('ArticleService', () => {
         createdAt: new Date(),
         updatedAt: new Date(),
         authorId: 456,
+        coverImageId: null,
         tagList: [],
         favoritedBy: [],
         author: {
@@ -97,6 +101,9 @@ describe('ArticleService', () => {
         image: null,
         token: '',
         demo: false,
+        role: 'user',
+        isLocked: false,
+        createdAt: new Date(),
       };
 
       const mockedArticleResponse = {
@@ -108,6 +115,7 @@ describe('ArticleService', () => {
         createdAt: new Date(),
         updatedAt: new Date(),
         authorId: 456,
+        coverImageId: null,
         tagList: [],
         favoritedBy: [],
         author: {

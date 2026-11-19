@@ -12,7 +12,7 @@ export const getOverview = async () => {
   const since7d = new Date(now - 7 * DAY);
   const since24h = new Date(now - DAY);
   const since14d = new Date(now - 14 * DAY);
-  const [users, admins, locked, newUsers7d, articles, comments, openReports, views24h, bookmarks, notifications] =
+  const [users, admins, locked, newUsers7d, articles, comments, openReports, views24h, bookmarks, notifications, imageStats] =
     await Promise.all([
       prisma.user.count(),
       prisma.user.count({ where: { role: 'admin' } }),
@@ -24,7 +24,11 @@ export const getOverview = async () => {
       prisma.articleView.count({ where: { createdAt: { gte: since24h } } }),
       prisma.bookmark.count(),
       prisma.notification.count(),
+      // v3.1.0: số ảnh đã tải lên và tổng dung lượng
+      prisma.image.aggregate({ _count: { _all: true }, _sum: { size: true } }),
     ]);
+  const images = imageStats._count._all;
+  const imagesBytes = imageStats._sum.size ?? 0;
   // số bài viết và bình luận theo ngày trong 14 ngày gần nhất
   const [recentArticles, recentComments] = await Promise.all([
     prisma.article.findMany({ where: { createdAt: { gte: since14d } }, select: { createdAt: true } }),
@@ -42,7 +46,7 @@ export const getOverview = async () => {
     });
   bump(recentArticles, 'articles');
   bump(recentComments, 'comments');
-  return { users, admins, locked, newUsers7d, articles, comments, openReports, views24h, bookmarks, notifications, days };
+  return { users, admins, locked, newUsers7d, articles, comments, openReports, views24h, bookmarks, notifications, images, imagesBytes, days };
 };
 
 export const listUsers = async (q: string, role: string, offset: number, limit: number) => {
