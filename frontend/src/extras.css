@@ -40,6 +40,12 @@
   --secondary-border: #57606a;
   --skeleton-a: #eeeeee;
   --skeleton-b: #f6f6f6;
+  /* mục menu/tab kiểu viên thuốc (tương phản ≥ 5.7:1 ở mọi trạng thái) */
+  --pill-text: #3d4248;
+  --pill-hover-bg: #f0f2f4;
+  --pill-hover-text: #1f2328;
+  --pill-active-bg: #e7f3ea;
+  --pill-active-text: #1f6b2a;
 }
 
 /* ===================================================================== */
@@ -72,19 +78,9 @@ select.form-control option { background: var(--input-bg); color: var(--input-tex
 .nav-pills .nav-link.active,
 .nav-pills .nav-link.active:focus,
 .nav-pills .nav-link.active:hover { background-color: var(--brand-fill); }
-.nav-signup, .nav-signup:hover, .nav-signup:focus { background: var(--brand-fill); border-color: var(--brand-fill); }
-
-/* thanh menu */
+/* thanh menu: kiểu "viên thuốc" nằm ở mục 3b */
 .navbar { background: var(--surface); border-bottom: 1px solid var(--border); }
 .navbar-brand, .navbar-brand:hover, .navbar-light .navbar-brand:hover { color: var(--heading); }
-.navbar-light .navbar-nav .nav-link { color: var(--text-muted); }
-.navbar-light .navbar-nav .nav-link:hover,
-.navbar-light .navbar-nav .nav-link.active,
-.navbar-light .navbar-nav .nav-link.active:hover { color: var(--heading); }
-.nav-pills .nav-link { color: var(--text-muted); }
-.nav-pills.outline-active .nav-link { color: var(--text-muted); }
-.nav-pills.outline-active .nav-link:hover { color: var(--text); }
-.nav-pills.outline-active .nav-link.active { background: transparent; color: var(--brand); }
 
 /* khối, thẻ */
 .card { background-color: var(--surface); border-color: var(--border); color: var(--text); }
@@ -135,8 +131,6 @@ footer .attribution { color: var(--text-muted); font-weight: 400; }
 .nav-search input { border-radius: 999px; }
 .theme-toggle { background: none; border: 0; cursor: pointer; font-size: 1.1rem; }
 .theme-fab { position: fixed; left: 12px; bottom: 12px; z-index: 1000; width: 36px; height: 36px; border-radius: 50%; background: #333; color: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.25); }
-.nav-bell { position: relative; }
-.bell-count { position: absolute; top: 0; right: -4px; background: #c0392b; color: #fff; border-radius: 999px; font-size: 0.65rem; padding: 0 5px; }
 
 .extras-page h2 { margin-bottom: 1rem; }
 .extras-page h4 { margin-top: 1.5rem; }
@@ -191,9 +185,14 @@ footer .attribution { color: var(--text-muted); font-weight: 400; }
 .admin-side { border-right: 1px solid var(--border); padding-right: 1rem; }
 .admin-brand { font-weight: 700; font-size: 1.1rem; margin-bottom: 1rem; }
 .admin-brand small { display: block; font-weight: 400; font-size: 0.8rem; }
-.admin-side nav a { display: block; padding: 8px 10px; border-radius: 6px; color: var(--text); margin-bottom: 2px; }
-.admin-side nav a.active { background: var(--brand-fill); color: #fff; }
-.admin-side nav a:hover:not(.active) { background: var(--bg-light); text-decoration: none; }
+.admin-side nav a,
+.admin-side nav a:visited,
+.admin-side nav a:focus { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 10px; color: var(--pill-text); background: transparent; margin-bottom: 2px; text-decoration: none; }
+.admin-side nav a i { width: 16px; text-align: center; color: inherit; }
+.admin-side nav a:hover { background: var(--pill-hover-bg); color: var(--pill-hover-text); text-decoration: none; }
+.admin-side nav a.active,
+.admin-side nav a.active:focus,
+.admin-side nav a.active:hover { background: var(--pill-active-bg); color: var(--pill-active-text); font-weight: 600; }
 .admin-back { margin-top: 1rem; border-top: 1px solid var(--border); }
 .admin-main { min-width: 0; }
 .admin-main .stat-card { color: inherit; text-decoration: none; }
@@ -268,30 +267,102 @@ a, .btn, .nav-link, .tag-pill, .stat-card, .card { transition: color .15s, backg
 .pager .page-link { cursor: pointer; font: inherit; line-height: 1.25; }
 .pager .page-item.disabled .page-link { cursor: default; }
 
-/* menu tài khoản (dropdown trên thanh menu) */
+/* ===================================================================== */
+/* 3b. Thanh menu, tab trong trang, menu tài khoản: kiểu "viên thuốc"    */
+/* ===================================================================== */
+/* Nguyên nhân chữ đen ở chế độ tối: theme gốc có
+   `.navbar-light .navbar-nav .nav-link:focus` (rgba(0,0,0,.6)) và
+   `.navbar-light .navbar-nav .nav-link.active:focus` (rgba(0,0,0,.8)), trước đây không bị ghi đè,
+   nên sau khi bấm (focus) mục menu thành chữ đen. Các quy tắc dưới đây có độ ưu tiên ≥ theme
+   và liệt kê đủ :visited/:focus/:active. */
+.navbar .navbar-nav .nav-item + .nav-item { margin-left: 4px; }
+.navbar.navbar-light .navbar-nav .nav-link,
+.navbar.navbar-light .navbar-nav .nav-link:visited,
+.navbar.navbar-light .navbar-nav .nav-link:focus,
+.navbar.navbar-light .navbar-nav .nav-link:active {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; margin: 0;
+  border: 0; border-radius: 999px; background: transparent; color: var(--pill-text);
+  font: inherit; line-height: 1.5; white-space: nowrap; text-decoration: none; cursor: pointer;
+  transition: background-color .15s, color .15s;
+}
+.navbar.navbar-light .navbar-nav .nav-link:hover { background: var(--pill-hover-bg); color: var(--pill-hover-text); text-decoration: none; }
+.navbar.navbar-light .navbar-nav .nav-link.active,
+.navbar.navbar-light .navbar-nav .nav-link.active:visited,
+.navbar.navbar-light .navbar-nav .nav-link.active:focus,
+.navbar.navbar-light .navbar-nav .nav-link.active:hover,
+.navbar.navbar-light .navbar-nav .user-menu-toggle[aria-expanded='true'] {
+  background: var(--pill-active-bg); color: var(--pill-active-text); font-weight: 600;
+}
+.navbar .navbar-nav .nav-link i { color: inherit; }
+span.nav-link { cursor: default; }
+
+/* chuông thông báo: khối tròn 36×36, số đếm nằm ngoài góc trên phải */
+.navbar.navbar-light .navbar-nav .nav-link.nav-bell { position: relative; width: 36px; height: 36px; padding: 0; justify-content: center; }
+.nav-bell i { font-size: 1.25rem; line-height: 1; }
+.bell-count {
+  position: absolute; top: -4px; right: -6px; z-index: 1; min-width: 18px; padding: 0 5px;
+  background: #c0392b; color: #fff; border: 2px solid var(--surface); border-radius: 999px;
+  font-size: 0.65rem; font-weight: 600; line-height: 14px; text-align: center;
+}
+
+/* nút tài khoản */
 .user-menu { position: relative; }
-.user-menu-toggle { display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; font: inherit; cursor: pointer; padding: 0.425rem 0; }
-.navbar-light .navbar-nav .user-menu-toggle { color: var(--text); }
-.user-menu-toggle .user-pic { width: 26px; height: 26px; border-radius: 50%; margin: 0; float: none; }
-.user-menu-name { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
-.user-menu-caret { font-size: 0.8em; transition: transform .15s; }
+.navbar.navbar-light .navbar-nav .nav-link.user-menu-toggle { gap: 0; padding: 4px 10px 4px 4px; }
+.user-menu-toggle .user-pic { width: 28px; height: 28px; border-radius: 50%; margin: 0; float: none; object-fit: cover; flex: 0 0 auto; }
+.user-menu-name { margin-left: 8px; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.user-menu-caret { margin-left: 4px; font-size: 0.8em; transition: transform .15s; }
 .user-menu-toggle[aria-expanded='true'] .user-menu-caret { transform: rotate(180deg); }
+
+/* dropdown tài khoản */
 .user-menu-list {
   position: absolute; right: 0; top: calc(100% + 6px); z-index: 1500; min-width: 220px; max-width: calc(100vw - 24px);
-  background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow);
-  padding: 6px; display: flex; flex-direction: column; transform-origin: top right; animation: menu-in .14s ease-out both;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow);
+  padding: 6px; display: flex; flex-direction: column; gap: 2px; transform-origin: top right; animation: menu-in .14s ease-out both;
 }
-.user-menu-list a, .user-menu-list button {
-  display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border-radius: 6px;
-  background: none; border: 0; font: inherit; text-align: left; color: var(--text); cursor: pointer; white-space: nowrap;
+.user-menu-list a, .user-menu-list a:visited, .user-menu-list a:focus,
+.user-menu-list button, .user-menu-list button:focus {
+  display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 12px; border-radius: 8px;
+  background: transparent; border: 0; font: inherit; text-align: left; color: var(--pill-text); cursor: pointer;
+  white-space: nowrap; text-decoration: none; transition: background-color .15s, color .15s;
 }
-.user-menu-list i { width: 16px; text-align: center; color: var(--text-muted); }
-.user-menu-list a:hover, .user-menu-list button:hover, .user-menu-list a:focus-visible, .user-menu-list button:focus-visible { background: var(--bg-light); color: var(--heading); text-decoration: none; }
+.user-menu-list i { width: 18px; text-align: center; color: inherit; }
+.user-menu-list a:hover, .user-menu-list button:hover,
+.user-menu-list a:focus-visible, .user-menu-list button:focus-visible { background: var(--pill-hover-bg); color: var(--pill-hover-text); text-decoration: none; }
+.user-menu-list a:focus-visible, .user-menu-list button:focus-visible { outline-offset: -2px; }
 .user-menu-list a.nav-admin, .user-menu-list a.nav-admin i { color: #c0392b !important; }
-.user-menu-sep { height: 1px; background: var(--border); margin: 6px 4px; }
-.user-menu-logout, .user-menu-logout i { color: var(--danger) !important; }
+.user-menu-sep { height: 1px; background: var(--border); margin: 4px 6px; }
+.user-menu-list .user-menu-logout, .user-menu-list .user-menu-logout:focus { color: var(--danger); }
+.user-menu-list .user-menu-logout:hover, .user-menu-list .user-menu-logout:focus-visible { background: var(--danger-soft); color: var(--danger); }
 @keyframes menu-in { from { opacity: 0; transform: translateY(-4px) scale(.97); } to { opacity: 1; transform: none; } }
+
+/* tab trong trang (Bảng tin / Tất cả, trang cá nhân, Quản trị, Khám phá): cùng kiểu viên thuốc */
+.nav-pills .nav-item + .nav-item { margin-left: 4px; }
+.nav-pills.outline-active .nav-link,
+.nav-pills.outline-active .nav-link:visited,
+.nav-pills.outline-active .nav-link:focus,
+.nav-pills.outline-active .nav-link:active {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border: 0; border-radius: 999px;
+  background: transparent; color: var(--pill-text); text-decoration: none; cursor: pointer;
+  transition: background-color .15s, color .15s;
+}
+.nav-pills.outline-active .nav-link:hover { background: var(--pill-hover-bg); color: var(--pill-hover-text); }
+.nav-pills.outline-active .nav-link.active,
+.nav-pills.outline-active .nav-link.active:visited,
+.nav-pills.outline-active .nav-link.active:focus,
+.nav-pills.outline-active .nav-link.active:hover {
+  border: 0; background: var(--pill-active-bg); color: var(--pill-active-text); font-weight: 600; cursor: default;
+}
+.nav-pills.outline-active .nav-link i { color: inherit; }
+.feed-toggle .nav-pills, .profile-tabs .nav-pills { padding-bottom: 8px; }
+
+/* màn hình hẹp: thanh tìm kiếm và menu xuống dòng, không tràn ngang */
 @media (max-width: 767px) {
+  .navbar > .container { flex-wrap: wrap; row-gap: 6px; }
+  .navbar .navbar-brand { margin-right: 0.75rem; }
+  .nav-search { flex: 1 1 140px; width: auto; margin-left: 0; }
+  .navbar .navbar-nav { order: 3; flex: 1 1 100%; flex-wrap: wrap; justify-content: flex-start; gap: 4px; margin: 0; }
+  .navbar .navbar-nav .nav-item + .nav-item { margin-left: 0; }
+  .navbar.navbar-light .navbar-nav .nav-link { padding: 6px 10px; }
   .user-menu-name { max-width: 90px; }
   .user-menu-list { position: fixed; top: var(--menu-top, 60px); left: 12px; right: 12px; min-width: 0; max-width: none; }
 }
@@ -440,6 +511,11 @@ body.dark {
   --secondary-border: #3d444d;
   --skeleton-a: #22272d;
   --skeleton-b: #2c3137;
+  --pill-text: #c9d1d9;
+  --pill-hover-bg: #262c33;
+  --pill-hover-text: #ffffff;
+  --pill-active-bg: #1f3a26;
+  --pill-active-text: #8fd88f;
   color-scheme: dark;
 }
 body.dark .navbar-logo, body.dark .footer-logo, body.dark .banner-logo { filter: invert(1) hue-rotate(180deg); }

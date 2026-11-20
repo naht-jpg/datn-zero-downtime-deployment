@@ -12,24 +12,24 @@
           <a class="nav-link" routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Trang chủ</a>
         </li>
         <li class="nav-item">
-          <a class="nav-link" routerLink="/explore" routerLinkActive="active"><i class="ion-stats-bars"></i>&nbsp;Khám phá</a>
+          <a class="nav-link" routerLink="/explore" routerLinkActive="active"><i class="ion-stats-bars"></i>Khám phá</a>
         </li>
 
         @if (authState === 'unauthenticated') {
           <li class="nav-item">
-            <a class="nav-link" routerLink="/reading-list" routerLinkActive="active"><i class="ion-bookmark"></i>&nbsp;Đọc sau</a>
+            <a class="nav-link" routerLink="/reading-list" routerLinkActive="active"><i class="ion-bookmark"></i>Đọc sau</a>
           </li>
           <li class="nav-item">
             <a class="nav-link" routerLink="/login" routerLinkActive="active">Đăng nhập</a>
           </li>
           <li class="nav-item">
-            <a class="nav-link nav-signup" routerLink="/register" routerLinkActive="active">Đăng ký</a>
+            <a class="nav-link" routerLink="/register" routerLinkActive="active">Đăng ký</a>
           </li>
         }
 
         @if (authState === 'authenticated' || authState === 'unavailable') {
           <li class="nav-item">
-            <a class="nav-link" routerLink="/editor" routerLinkActive="active"><i class="ion-compose"></i>&nbsp;Viết bài</a>
+            <a class="nav-link" routerLink="/editor" routerLinkActive="active"><i class="ion-compose"></i>Viết bài</a>
           </li>
           @if (notifications.supported()) {
             <li class="nav-item">
@@ -89,7 +89,7 @@
             }
           } @else {
             <li class="nav-item">
-              <span class="nav-link" title="Máy chủ tạm thời không phản hồi, đang tự thử lại"><i class="ion-load-c"></i>&nbsp;Đang kết nối...</span>
+              <span class="nav-link" title="Máy chủ tạm thời không phản hồi, đang tự thử lại"><i class="ion-load-c"></i>Đang kết nối...</span>
             </li>
           }
         }
