@@ -1,4 +1,4 @@
-# Sinh tự động bởi scripts/canary.sh - blue=100, green=0
+# Sinh tự động bởi scripts/canary.sh - blue=0, green=100
 http:
   routers:
     app:
@@ -16,7 +16,7 @@ http:
       weighted:
         healthCheck: {}
         services:
-          - name: app-blue
+          - name: app-green
             weight: 100
     app-blue:
       loadBalancer:
