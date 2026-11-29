@@ -18,6 +18,7 @@ MAX_ERROR_RATE=5          # % lỗi 5xx tối đa
 MAX_AVG_LATENCY_MS=1000   # độ trễ trung bình tối đa (ms)
 HEALTH_FAIL_LIMIT=3       # số lần health check lỗi liên tiếp tối đa
 KEEP_EXTRA=2              # số image cũ giữ lại để rollback
+SMOKE_TEST="${SMOKE_TEST:-1}"   # 1: gọi thử các API chính của bản mới trước khi chuyển (0: tắt, để tái lập các phép đo cũ)
 
 mkdir -p deploy
 START=$(date +%s)
@@ -109,6 +110,16 @@ GOT=$(docker exec nginx-proxy wget -qO- "http://app-$IDLE:3000/health" 2>/dev/nu
       | grep -o '"version":"[^"]*"' | cut -d'"' -f4 || true)
 [ "$GOT" = "$EXPECTED" ] || abort "phiên bản trả về '$GOT', mong đợi $EXPECTED"
 state HEALTH_CHECKING "app-$IDLE healthy sau ${WAITED}s, phiên bản $GOT"
+# Smoke test: /health chỉ cho biết container sống và đúng phiên bản; gọi thẳng vào bản mới
+# các API đọc chính để bắt lỗi chức năng TRƯỚC khi có người dùng nào được chuyển tới.
+if [ "$SMOKE_TEST" = 1 ]; then
+  ST0=$(date +%s%N)
+  if SMOKE_OUT=$(bash ./scripts/smoke-test.sh "$IDLE"); then
+    state HEALTH_CHECKING "smoke test đạt: $SMOKE_OUT sau $(( ($(date +%s%N) - ST0) / 1000000 )) ms"
+  else
+    abort "smoke test lỗi: $SMOKE_OUT trả lỗi trên app-$IDLE"
+  fi
+fi
 
 # ---------- SWITCHING ----------
 state SWITCHING "chuyển traffic từ app-$ACTIVE sang app-$IDLE"
@@ -203,4 +214,4 @@ done
 docker image prune -f >/dev/null
 
 annotate completed "Hoàn tất $NEW_TAG trên app-$IDLE"
-state COMPLETED "app-$IDLE ($NEW_TAG) đang phục vụ, tổng thời gian $(( $(date +%s) - START ))s"
+state COMPLETED "app-$IDLE ($NEW_TAG) đang phục vụ, tổng thời gian $(( $(date +%s) - START ))s"

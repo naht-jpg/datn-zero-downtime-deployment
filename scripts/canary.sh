@@ -5,7 +5,7 @@
 # Cách dùng: ./scripts/canary.sh <tag>
 #            ./scripts/canary.sh --sync   (chỉ ghi cấu hình Traefik theo màu Nginx đang phục vụ rồi thoát)
 # Biến tuỳ chọn: CANARY_STEPS (mặc định "10 25 50 100"), STEP_SECONDS (15), FINAL_WATCH (30),
-#                FAULT_MODE, FAULT_PATH, FAULT_DELAY_MS (chèn lỗi vào phiên bản mới)
+#                FAULT_MODE, FAULT_PATH, FAULT_DELAY_MS (chèn lỗi vào phiên bản mới), SMOKE_TEST (1)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -21,6 +21,7 @@ PROBE="http://127.0.0.1:8081/health"
 STEPS="${CANARY_STEPS:-10 25 50 100}"
 STEP_SECONDS="${STEP_SECONDS:-15}"
 FINAL_WATCH="${FINAL_WATCH:-30}"
+SMOKE_TEST="${SMOKE_TEST:-1}"   # 1: gọi thử các API chính của bản mới trước khi nhận lưu lượng (0: tắt)
 HEALTH_TIMEOUT=90
 CHECK_INTERVAL=5
 MIN_SAMPLES=5
@@ -154,6 +155,16 @@ done
 GOT=$(docker exec nginx-proxy wget -qO- "http://app-$IDLE:3000/health" 2>/dev/null | grep -o '"version":"[^"]*"' | cut -d'"' -f4 || true)
 [ "$GOT" = "$EXPECTED" ] || abort "phiên bản trả về '$GOT', mong đợi $EXPECTED"
 state HEALTH_CHECKING "app-$IDLE healthy sau ${WAITED}s, phiên bản $GOT"
+# Smoke test: /health chỉ cho biết container sống và đúng phiên bản; gọi thẳng vào bản mới
+# các API đọc chính để bắt lỗi chức năng TRƯỚC khi có người dùng nào được chuyển tới.
+if [ "$SMOKE_TEST" = 1 ]; then
+  ST0=$(date +%s%N)
+  if SMOKE_OUT=$(bash ./scripts/smoke-test.sh "$IDLE"); then
+    state HEALTH_CHECKING "smoke test đạt: $SMOKE_OUT sau $(( ($(date +%s%N) - ST0) / 1000000 )) ms"
+  else
+    abort "smoke test lỗi: $SMOKE_OUT trả lỗi trên app-$IDLE"
+  fi
+fi
 
 # ---------- CANARY: từng bước trọng số
 CANARY_START=$(date +%s)
@@ -184,4 +195,4 @@ done
 
 # ---------- Hoàn tất: đồng bộ Nginx sang màu mới để hai proxy nhất quán
 ./scripts/switch.sh "$IDLE" >> "$LOG_FILE" 2>&1 || state CANARY "cảnh báo: không chuyển được Nginx sang app-$IDLE"
-state COMPLETED "app-$IDLE ($NEW_TAG) nhận 100% lưu lượng trên Traefik và Nginx, tổng thời gian $(( $(date +%s) - START ))s"
+state COMPLETED "app-$IDLE ($NEW_TAG) nhận 100% lưu lượng trên Traefik và Nginx, tổng thời gian $(( $(date +%s) - START ))s"
