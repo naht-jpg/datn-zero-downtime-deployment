@@ -214,4 +214,4 @@ done
 docker image prune -f >/dev/null
 
 annotate completed "Hoàn tất $NEW_TAG trên app-$IDLE"
-state COMPLETED "app-$IDLE ($NEW_TAG) đang phục vụ, tổng thời gian $(( $(date +%s) - START ))s"
+state COMPLETED "app-$IDLE ($NEW_TAG) đang phục vụ, tổng thời gian $(( $(date +%s) - START ))s"

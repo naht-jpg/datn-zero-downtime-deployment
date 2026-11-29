@@ -195,4 +195,4 @@ done
 
 # ---------- Hoàn tất: đồng bộ Nginx sang màu mới để hai proxy nhất quán
 ./scripts/switch.sh "$IDLE" >> "$LOG_FILE" 2>&1 || state CANARY "cảnh báo: không chuyển được Nginx sang app-$IDLE"
-state COMPLETED "app-$IDLE ($NEW_TAG) nhận 100% lưu lượng trên Traefik và Nginx, tổng thời gian $(( $(date +%s) - START ))s"
+state COMPLETED "app-$IDLE ($NEW_TAG) nhận 100% lưu lượng trên Traefik và Nginx, tổng thời gian $(( $(date +%s) - START ))s"
