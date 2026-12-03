@@ -1,6 +1,6 @@
 # Hệ thống triển khai ứng dụng không gián đoạn trên nền tảng Docker
 
-Mã nguồn đồ án tốt nghiệp **"Nghiên cứu và xây dựng hệ thống triển khai ứng dụng không gián đoạn trên nền tảng Docker"**.
+Source code đồ án tốt nghiệp **"Nghiên cứu và xây dựng hệ thống triển khai ứng dụng không gián đoạn trên nền tảng Docker"**.
 
 - Sinh viên thực hiện: Trần Minh Nhật – MSSV 1150080068 – Lớp 11CNPM1
 - Giảng viên hướng dẫn: ThS. Nguyễn Thanh Truyền
