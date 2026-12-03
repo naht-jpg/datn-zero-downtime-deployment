@@ -5,7 +5,7 @@ Mã nguồn đồ án tốt nghiệp **"Nghiên cứu và xây dựng hệ thố
 - Sinh viên thực hiện: Trần Minh Nhật – MSSV 1150080068 – Lớp 11CNPM1
 - Giảng viên hướng dẫn: ThS. Nguyễn Thanh Truyền
 - Khoa Công nghệ Thông tin, Trường Đại học Tài nguyên và Môi trường TP. Hồ Chí Minh
-- Hệ thống đang chạy: https://datn.nhatdev.site (Grafana chỉ xem: https://datn.nhatdev.site/grafana/)
+- Hệ thống đang chạy: https://datn.nhatdev.site (Grafana để theo dõi: https://datn.nhatdev.site/grafana/)
 
 ## Giới thiệu
 
