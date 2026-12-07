@@ -1,0 +1,23 @@
+# Cấu hình thứ hai: ứng dụng dùng SQL Server trên Azure SQL Database thay cho PostgreSQL trong VPS.
+# Tệp này GHÉP LÊN docker-compose.yml, chỉ thay chuỗi kết nối của app-blue và app-green.
+# Bật bằng hai dòng trong .env (mọi script deploy.sh, canary.sh, rollback.sh... giữ nguyên):
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.mssql.yml
+#   DB_PROVIDER=sqlserver
+# và các biến MSSQL_HOST (<tên server>.database.windows.net), MSSQL_USER, MSSQL_PASSWORD, MSSQL_DB (mặc định realworld).
+# Image phải build với --build-arg DB_PROVIDER=sqlserver (tag có hậu tố -mssql, xem scripts/build-image.sh).
+#
+# Đường mạng: container → bridge datn-net → NAT của VPS → Internet → cổng 1433 của Azure SQL gateway
+# (Southeast Asia). Kết nối mã hoá TLS (encrypt=true) và kiểm tra chứng chỉ *.database.windows.net;
+# tường lửa của Azure SQL chỉ cho phép địa chỉ IP công khai của VPS.
+# Mật khẩu không nên chứa ký tự $ hoặc } (Compose và chuỗi kết nối hiểu chúng là ký tự đặc biệt).
+
+x-mssql-url: &mssql-url "sqlserver://${MSSQL_HOST}:1433;database=${MSSQL_DB:-realworld};user={${MSSQL_USER}};password={${MSSQL_PASSWORD}};encrypt=true;trustServerCertificate=false;hostNameInCertificate=*.database.windows.net;loginTimeout=30"
+
+services:
+  app-blue:
+    environment:
+      DATABASE_URL: *mssql-url
+
+  app-green:
+    environment:
+      DATABASE_URL: *mssql-url

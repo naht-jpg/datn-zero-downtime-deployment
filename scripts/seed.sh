@@ -17,8 +17,12 @@ for phase in $PHASES; do
   if [ "$phase" = users ]; then
     # Bản v2 chỉ cho người khác thấy bài của tài khoản demo (cột demo); đánh dấu tài khoản thử nghiệm là demo
     # để dữ liệu hiện ra trên cả v2 lẫn v3 (v3 đã bỏ giới hạn này).
-    docker exec postgres-datn psql -U datn -d realworld -q -c \
-      "UPDATE \"User\" SET demo = true WHERE email LIKE '%@datn.local';"
+    # Cập nhật qua Prisma Client trong container ứng dụng đang chạy nên dùng được cho cả PostgreSQL lẫn SQL Server.
+    APP=$(docker ps --format '{{.Names}}' | grep -m1 -E '^app-(blue|green)$')
+    docker exec -w /app/api "$APP" node -e "
+      const { PrismaClient } = require('@prisma/client'); const p = new PrismaClient();
+      p.user.updateMany({ where: { email: { endsWith: '@datn.local' } }, data: { demo: true } })
+        .then(r => console.log('Đánh dấu demo:', r.count, 'tài khoản')).finally(() => p.\$disconnect());"
   fi
 done
 echo "Tổng số bài viết: $(curl -s 'http://localhost/api/articles?limit=1' | python3 -c 'import json,sys;print(json.load(sys.stdin)["articlesCount"])')"

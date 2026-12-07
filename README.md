@@ -62,7 +62,7 @@ Mọi thành phần là container trong mạng `datn-net`. Chỉ `nginx-proxy` m
 | Docker Engine, Docker Compose | Ubuntu Server 24.04 LTS |
 | Backend | Node.js 22, Express 4, Prisma 4, TypeScript, Nx |
 | Frontend | Angular 21 |
-| Cơ sở dữ liệu | PostgreSQL 16 |
+| Cơ sở dữ liệu | PostgreSQL 16 (cấu hình chính, trong VPS); SQL Server trên Azure SQL Database (cấu hình thứ hai) |
 | Reverse proxy | Nginx 1.30 (Blue-Green), Traefik 3.7 (Canary) |
 | Giám sát | Prometheus 3.5, node-exporter 1.9, Grafana 12 |
 | Đo lường | k6, Playwright, Python 3 |
@@ -72,9 +72,10 @@ Mọi thành phần là container trong mạng `datn-net`. Chỉ `nginx-proxy` m
 | Thư mục / file | Nội dung |
 |---|---|
 | `docker-compose.yml` | Toàn bộ dịch vụ: postgres, app-blue, app-green, nginx, traefik, frontend, prometheus, node-exporter, grafana |
-| `Dockerfile` | Image backend (multi-stage), nhận `APP_VERSION` khi build |
+| `docker-compose.mssql.yml` | Ghép lên `docker-compose.yml` để app-blue, app-green kết nối Azure SQL Database thay cho PostgreSQL |
+| `Dockerfile` | Image backend (multi-stage), nhận `APP_VERSION` và `DB_PROVIDER` (`postgresql` hoặc `sqlserver`) khi build |
 | `src/` | Backend RealWorld API; `src/main.ts` có `/health`, metrics Prometheus, chèn lỗi (`FAULT_MODE`), tắt máy an toàn |
-| `src/prisma/` | `schema.prisma` và các migration |
+| `src/prisma/` | `schema.prisma` và các migration cho PostgreSQL; `sqlserver/` là schema và migration tương ứng cho SQL Server |
 | `frontend/` | Giao diện Angular |
 | `nginx/` | `conf.d/upstream.conf` (do `switch.sh` ghi), `app.conf`, `https.conf`, `snippets/` |
 | `traefik/` | `traefik.yml`, `dynamic/app.yml` (do `canary.sh` ghi), `dynamic/frontend.yml` |
@@ -92,7 +93,9 @@ Mọi thành phần là container trong mạng `datn-net`. Chỉ `nginx-proxy` m
 | `switch.sh <blue\|green>` | Kiểm tra sức khoẻ, ghi `upstream.conf`, `nginx -t` rồi reload; lỗi thì khôi phục cấu hình cũ |
 | `rollback.sh` | Rollback thủ công về bản dự phòng |
 | `smoke-test.sh <blue\|green>` | Gọi thẳng các API đọc chính của một màu, không qua proxy |
-| `migrate.sh [deploy\|status\|check]` | Áp dụng hoặc kiểm tra migration Prisma |
+| `migrate.sh [deploy\|status\|check]` | Áp dụng hoặc kiểm tra migration Prisma của CSDL đang chọn (`DB_PROVIDER`) |
+| `build-image.sh <tag> [postgresql\|sqlserver]` | Build backend và image `realworld-app:<tag>` cho một trong hai CSDL |
+| `db-net.sh <lệnh>` | Đo đường mạng tới CSDL (DNS, bắt tay TCP, độ trễ API) và tạo sự cố mạng (trễ, mất gói, chặn cổng) |
 | `deploy-baseline.sh <tag>` | Kịch bản đối chứng: triển khai kiểu thông thường, chỉ một container |
 | `run-scenario.sh <kịch bản> <tag> <nhãn>` | Một lần đo: tạo tải bằng k6 rồi chạy kịch bản triển khai |
 | `crash-test.sh <nhãn> [nobackup]` | Thử sự cố: dừng đột ngột container đang phục vụ |
@@ -133,6 +136,44 @@ docker compose up -d
 
 HTTPS dùng chứng chỉ Let's Encrypt, đặt trong `certbot/` (không có trong Git).
 
+## Cấu hình thứ hai: SQL Server trên Azure SQL Database
+
+Cơ chế triển khai không phụ thuộc hệ quản trị CSDL: chỉ chuỗi kết nối và Prisma Client thay đổi, mọi script triển khai giữ nguyên.
+Ứng dụng trong VPS kết nối tới Azure SQL Database (vùng Southeast Asia) qua Internet, cổng TCP 1433, mã hoá TLS;
+tường lửa của Azure SQL chỉ cho phép địa chỉ IP công khai của VPS.
+
+| | PostgreSQL (cấu hình chính) | SQL Server (cấu hình thứ hai) |
+|---|---|---|
+| Vị trí | Container `postgres-datn` trong VPS | Azure SQL Database, ngoài VPS |
+| Đường kết nối | Mạng bridge `datn-net` | Internet, TCP 1433, TLS |
+| Schema, migration | `src/prisma/schema.prisma`, `src/prisma/migrations` | `src/prisma/sqlserver/` |
+| Khoá ngoại | Trong CSDL | Prisma Client thực hiện (`relationMode = "prisma"`), vì SQL Server không cho phép một bảng nhận `ON DELETE CASCADE` theo nhiều đường |
+| Image | `realworld-app:v3.1.0` | `realworld-app:v3.1.0-mssql` |
+
+**Bật cấu hình SQL Server:** thêm vào `.env`
+
+```
+COMPOSE_FILE=docker-compose.yml:docker-compose.mssql.yml
+DB_PROVIDER=sqlserver
+MSSQL_HOST=<tên server>.database.windows.net
+MSSQL_USER=<tài khoản SQL>
+MSSQL_PASSWORD=<mật khẩu, không chứa $ hoặc }>
+```
+
+rồi build image, tạo bảng và triển khai lần lượt vào hai màu:
+
+```bash
+./scripts/db-net.sh info                     # DNS, IP công khai của VPS
+./scripts/db-net.sh rtt                      # kiểm tra cổng 1433 mở được
+./scripts/build-image.sh v3.1.0-mssql sqlserver
+./scripts/build-image.sh v3.1.1-mssql sqlserver
+./scripts/migrate.sh && ./scripts/migrate.sh check
+./scripts/deploy.sh v3.1.0-mssql && ./scripts/deploy.sh v3.1.1-mssql
+SEED_USERS=30 ./scripts/seed.sh
+```
+
+**Trở lại PostgreSQL:** xoá hoặc đặt dấu `#` trước hai dòng `COMPOSE_FILE`, `DB_PROVIDER`, rồi `./scripts/deploy.sh v3.1.0` hai lần.
+
 ## Sử dụng
 
 | Mục đích | Lệnh |
@@ -147,6 +188,7 @@ HTTPS dùng chứng chỉ Let's Encrypt, đặt trong `certbot/` (không có tro
 | Chèn lỗi vào phiên bản mới khi thử nghiệm | `FAULT_MODE=error FAULT_PATH=/api ./scripts/deploy.sh v3.1.0` |
 | Chạy một lần đo | `LOAD=users VUS=60 ./scripts/run-scenario.sh bluegreen v3.1.0 <nhãn>` |
 | Thử sự cố bất ngờ | `./scripts/crash-test.sh <nhãn> [nobackup]` |
+| Đo đường mạng tới CSDL; tạo sự cố mạng | `./scripts/db-net.sh rtt`, `./scripts/db-net.sh api`; `sudo ./scripts/db-net.sh delay 100`, `loss 5`, `block`, `clear` |
 | Mở Grafana quyền quản trị, Prometheus từ máy cá nhân | `ssh -L 3003:127.0.0.1:3003 -L 9090:127.0.0.1:9090 <máy chủ>` |
 
 ### Tham số chính
@@ -164,6 +206,7 @@ Các ngưỡng của `deploy.sh` (khai báo đầu file): chờ healthy tối đ
 ## Nguyên tắc khi phát triển
 
 - **Migration chỉ được thêm** (expand–contract): thêm bảng, thêm cột có `DEFAULT` hoặc cho phép `NULL`; không đổi tên, không xoá cột hay bảng cũ, vì phiên bản cũ vẫn chạy trên cùng cơ sở dữ liệu khi chuyển đổi và khi rollback.
+- **Hai schema song song:** mọi thay đổi ở `src/prisma/schema.prisma` phải làm tương ứng ở `src/prisma/sqlserver/schema.prisma`, kèm migration trong thư mục `migrations` của từng bên.
 - **Frontend phải chạy được với backend cũ:** tính năng dùng API mới tự ẩn khi API trả 404.
 - **Không đưa vào Git:** `.env`, `certbot/`, `deploy/`, `results/`.
 

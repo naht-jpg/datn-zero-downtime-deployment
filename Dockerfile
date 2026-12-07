@@ -16,8 +16,16 @@ RUN apt-get update && apt-get install -y openssl ca-certificates \
 COPY package.json package-lock.json ./
 RUN npm ci
 
+# Chọn hệ quản trị CSDL lúc build: postgresql (mặc định, src/prisma/schema.prisma)
+# hoặc sqlserver (src/prisma/sqlserver/schema.prisma). Mã nguồn ứng dụng giống nhau, chỉ khác Prisma Client.
+ARG DB_PROVIDER=postgresql
+COPY src/prisma ./prisma-src
+RUN mkdir -p prisma \
+    && if [ "$DB_PROVIDER" = sqlserver ]; then cp prisma-src/sqlserver/schema.prisma prisma/schema.prisma; \
+       elif [ "$DB_PROVIDER" = postgresql ]; then cp prisma-src/schema.prisma prisma/schema.prisma; \
+       else echo "DB_PROVIDER phải là postgresql hoặc sqlserver" && exit 1; fi
+
 # Generate Prisma Client — engine tải 1 lần duy nhất ở stage này
-COPY src/prisma/schema.prisma ./prisma/schema.prisma
 RUN npx prisma generate --schema=./prisma/schema.prisma
 
 # ---------- Stage 2: runtime ----------
@@ -36,7 +44,7 @@ RUN apt-get update && apt-get install -y openssl ca-certificates \
 
 # Code đã build sẵn bằng `npx nx build`
 COPY dist/api ./api
-COPY src/prisma/schema.prisma ./api/prisma/schema.prisma
+COPY --from=builder /build/prisma/schema.prisma ./api/prisma/schema.prisma
 
 # Chỉ cài dependencies production
 RUN npm --prefix api --omit=dev -f install
@@ -52,6 +60,8 @@ USER api
 EXPOSE 3000
 
 ARG APP_VERSION=dev
+ARG DB_PROVIDER=postgresql
 ENV APP_VERSION=$APP_VERSION
+ENV DB_PROVIDER=$DB_PROVIDER
 
-CMD ["node", "api"]
+CMD ["node", "api"]

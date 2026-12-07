@@ -202,7 +202,9 @@ state MONITORING "đạt tiêu chí sau ${WATCH_SECONDS}s"
 state CLEANUP "giữ app-$ACTIVE làm dự phòng; giữ thêm $KEEP_EXTRA phiên bản gần nhất để rollback"
 IN_USE=$(grep -E '^(BLUE|GREEN)_TAG=' .env | cut -d= -f2 | sort -u)
 N=0
-for T in $(docker images realworld-app --format '{{.Tag}}' | grep -v '<none>' | sort -rV); do
+# Chỉ dọn image cùng cấu hình CSDL với bản vừa triển khai (tag -mssql hoặc không), để image của cấu hình kia còn nguyên
+if [[ "$NEW_TAG" == *-mssql ]]; then SAME=""; else SAME="-v"; fi
+for T in $(docker images realworld-app --format '{{.Tag}}' | grep -v '<none>' | { grep $SAME -E -- '-mssql$' || true; } | sort -rV); do
   echo "$IN_USE" | grep -qx "$T" && continue
   N=$((N + 1))
   if [ "$N" -le "$KEEP_EXTRA" ]; then

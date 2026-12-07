@@ -1,0 +1,175 @@
+// Cấu hình thứ hai: cùng mô hình dữ liệu với ../schema.prisma (PostgreSQL) nhưng chạy trên SQL Server
+// (Azure SQL Database). Khác biệt so với bản PostgreSQL:
+//  - relationMode = "prisma": SQL Server không cho phép một bảng nhận ON DELETE CASCADE theo nhiều đường
+//    (ví dụ User → Comment trực tiếp và User → Article → Comment), nên quan hệ không tạo khoá ngoại trong CSDL;
+//    Prisma Client tự thực hiện Cascade/SetNull ở tầng ứng dụng. Vì vậy mỗi cột khoá ngoại có thêm @@index.
+//  - Chuỗi dài (nội dung bài, bình luận, mô tả, tiểu sử) khai báo NVarChar(Max); kiểu String mặc định của
+//    SQL Server là NVARCHAR(1000). Các cột UNIQUE dùng NVarChar(450) để khoá chỉ mục không vượt 900 byte.
+// Mọi thay đổi ở ../schema.prisma phải được làm tương ứng ở đây và tạo migration trong ./migrations.
+
+datasource db {
+  provider     = "sqlserver"
+  url          = env("DATABASE_URL")
+  relationMode = "prisma"
+}
+
+generator client {
+  provider        = "prisma-client-js"
+  binaryTargets   = ["native", "debian-openssl-3.0.x"]
+  previewFeatures = []
+}
+
+model Article {
+  id          Int       @id @default(autoincrement())
+  slug        String    @unique @db.NVarChar(450)
+  title       String
+  description String    @db.NVarChar(Max)
+  body        String    @db.NVarChar(Max)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @default(now())
+  tagList     Tag[]
+  author      User      @relation("UserArticles", fields: [authorId], onDelete: Cascade, references: [id])
+  authorId    Int
+  favoritedBy User[]    @relation("UserFavorites")
+  comments    Comment[]
+  // v3.0.0
+  views         ArticleView[]
+  bookmarks     Bookmark[]
+  notifications Notification[]
+  reports       Report[]
+  // v3.1.0: ảnh bìa (cột mới cho phép NULL)
+  coverImage    Image?        @relation("ArticleCover", fields: [coverImageId], references: [id], onDelete: SetNull)
+  coverImageId  Int?
+
+  @@index([authorId])
+  @@index([coverImageId])
+}
+
+model Comment {
+  id        Int      @id @default(autoincrement())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now())
+  body      String   @db.NVarChar(Max)
+  article   Article  @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  articleId Int
+  author    User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  authorId  Int
+  // v3.0.0
+  reports   Report[]
+
+  @@index([articleId])
+  @@index([authorId])
+}
+
+model Tag {
+  id       Int       @id @default(autoincrement())
+  name     String    @unique @db.NVarChar(450)
+  articles Article[]
+}
+
+model User {
+  id         Int       @id @default(autoincrement())
+  email      String    @unique @db.NVarChar(450)
+  username   String    @unique @db.NVarChar(450)
+  password   String
+  image      String?   @default("https://api.realworld.io/images/smiley-cyrus.jpeg") @db.NVarChar(Max)
+  bio        String?   @db.NVarChar(Max)
+  articles   Article[] @relation("UserArticles")
+  favorites  Article[] @relation("UserFavorites")
+  followedBy User[]    @relation("UserFollows")
+  following  User[]    @relation("UserFollows")
+  comments   Comment[]
+  demo       Boolean   @default(false)
+  // v3.0.0: cột mới có giá trị mặc định nên phiên bản cũ vẫn chạy bình thường
+  role                String         @default("user")
+  // v3.0.0 (migration thứ hai): khoá tài khoản và ngày tạo, cùng là cột mới có giá trị mặc định
+  isLocked            Boolean        @default(false)
+  createdAt           DateTime       @default(now())
+  notifications       Notification[] @relation("NotificationRecipient")
+  actedNotifications  Notification[] @relation("NotificationActor")
+  bookmarks           Bookmark[]
+  reports             Report[]       @relation("ReportReporter")
+  // v3.1.0
+  images              Image[]
+}
+
+// ---------- v3.0.0: các bảng mới (chỉ thêm, không sửa/xoá bảng cũ) ----------
+
+/// Thông báo: có người bình luận, thích bài viết hoặc theo dõi mình
+model Notification {
+  id          Int       @id @default(autoincrement())
+  type        String
+  createdAt   DateTime  @default(now())
+  readAt      DateTime?
+  recipient   User      @relation("NotificationRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  recipientId Int
+  actor       User      @relation("NotificationActor", fields: [actorId], references: [id], onDelete: Cascade)
+  actorId     Int
+  article     Article?  @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  articleId   Int?
+
+  @@index([recipientId, readAt])
+  @@index([actorId])
+  @@index([articleId])
+}
+
+/// Mỗi lần mở trang bài viết là một lượt xem
+model ArticleView {
+  id        Int      @id @default(autoincrement())
+  createdAt DateTime @default(now())
+  article   Article  @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  articleId Int
+  userId    Int?
+
+  @@index([articleId])
+  @@index([createdAt])
+}
+
+/// Đọc sau, lưu trên máy chủ
+model Bookmark {
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    Int
+  article   Article  @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  articleId Int
+
+  @@id([userId, articleId])
+  @@index([articleId])
+}
+
+/// Báo cáo vi phạm bài viết hoặc bình luận
+model Report {
+  id         Int       @id @default(autoincrement())
+  reason     String
+  detail     String?   @db.NVarChar(Max)
+  status     String    @default("open")
+  createdAt  DateTime  @default(now())
+  resolvedAt DateTime?
+  reporter   User      @relation("ReportReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  reporterId Int
+  article    Article?  @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  articleId  Int?
+  comment    Comment?  @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  commentId  Int?
+
+  @@index([status])
+  @@index([reporterId])
+  @@index([articleId])
+  @@index([commentId])
+}
+
+// ---------- v3.1.0: bảng ảnh (chỉ thêm) ----------
+
+/// Ảnh người dùng tải lên (ảnh đại diện, ảnh trong bài, ảnh bìa). Lưu trong CSDL để blue và green cùng thấy.
+model Image {
+  id        Int       @id @default(autoincrement())
+  mime      String
+  size      Int
+  data      Bytes
+  createdAt DateTime  @default(now())
+  owner     User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  ownerId   Int
+  coverOf   Article[] @relation("ArticleCover")
+
+  @@index([ownerId])
+}

@@ -2,6 +2,10 @@ import prisma from '../../../prisma/prisma-client';
 import HttpException from '../../models/http-exception.model';
 import { forgetLock } from './locked.middleware';
 
+// Tìm kiếm không phân biệt hoa thường. PostgreSQL cần mode: 'insensitive' (ILIKE);
+// SQL Server không hỗ trợ tuỳ chọn này nhưng collation mặc định (…_CI_AS) đã không phân biệt hoa thường.
+const ci: any = (process.env.DATABASE_URL || '').startsWith('sqlserver') ? {} : { mode: 'insensitive' };
+
 // v3.0.0: các chức năng chỉ dành cho quản trị viên (role = 'admin').
 // Mọi hàm ở đây đều được gọi sau middleware adminOnly trong admin.controller.ts.
 
@@ -51,7 +55,7 @@ export const getOverview = async () => {
 
 export const listUsers = async (q: string, role: string, offset: number, limit: number) => {
   const where: any = {};
-  if (q) where.OR = [{ username: { contains: q, mode: 'insensitive' } }, { email: { contains: q, mode: 'insensitive' } }];
+  if (q) where.OR = [{ username: { contains: q, ...ci } }, { email: { contains: q, ...ci } }];
   if (role === 'admin' || role === 'user') where.role = role;
   if (role === 'locked') where.isLocked = true;
   const [rows, count] = await Promise.all([
@@ -123,7 +127,7 @@ export const updateUser = async (targetId: number, input: any, adminId: number) 
 
 export const listArticles = async (q: string, offset: number, limit: number) => {
   const where: any = q
-    ? { OR: [{ title: { contains: q, mode: 'insensitive' } }, { author: { username: { contains: q, mode: 'insensitive' } } }] }
+    ? { OR: [{ title: { contains: q, ...ci } }, { author: { username: { contains: q, ...ci } } }] }
     : {};
   const [rows, count] = await Promise.all([
     prisma.article.findMany({
@@ -163,7 +167,7 @@ export const deleteArticle = async (slug: string) => {
 
 export const listComments = async (q: string, offset: number, limit: number) => {
   const where: any = q
-    ? { OR: [{ body: { contains: q, mode: 'insensitive' } }, { author: { username: { contains: q, mode: 'insensitive' } } }] }
+    ? { OR: [{ body: { contains: q, ...ci } }, { author: { username: { contains: q, ...ci } } }] }
     : {};
   const [rows, count] = await Promise.all([
     prisma.comment.findMany({
