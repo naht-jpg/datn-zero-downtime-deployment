@@ -3,9 +3,11 @@
 #   ./scripts/db-net.sh info              phân giải DNS tên máy chủ CSDL, cổng, địa chỉ IP công khai của VPS
 #   ./scripts/db-net.sh rtt [N]           thời gian bắt tay TCP tới cổng CSDL, N lần (mặc định 20)
 #   ./scripts/db-net.sh api [N] [màu]     độ trễ API đọc gọi thẳng vào container (không qua Nginx), N lần (mặc định 50)
-#   sudo ./scripts/db-net.sh delay <ms>   thêm độ trễ cho gói tin đi tới CSDL (tc netem, chỉ lọc IP của CSDL)
+#   sudo ./scripts/db-net.sh delay <ms>   thêm độ trễ cho gói tin đi tới cổng CSDL (tc netem, chỉ lọc cổng 1433)
 #   sudo ./scripts/db-net.sh loss <%>     làm mất ngẫu nhiên gói tin đi tới CSDL
 #   sudo ./scripts/db-net.sh block        chặn hẳn cổng CSDL (iptables, cả từ container lẫn từ host)
+# Lọc theo cổng đích 1433 chứ không theo IP: tên máy chủ Azure SQL phân giải ra nhiều IP gateway khác nhau
+# tuỳ lần truy vấn DNS, nên IP mà host thấy có thể khác IP mà container đang kết nối.
 #   sudo ./scripts/db-net.sh clear        gỡ mọi sự cố đã tạo
 # CSDL lấy theo DB_PROVIDER trong .env: sqlserver → MSSQL_HOST:1433, ngược lại → PostgreSQL 127.0.0.1:5432.
 set -euo pipefail
@@ -27,6 +29,23 @@ case "${1:-info}" in
     echo "CSDL: $PROVIDER  $HOST:$PORT"
     getent ahosts "$HOST" | awk '{print $1}' | sort -u | sed 's/^/  IP: /'
     [ "$PROVIDER" = sqlserver ] && { echo "  Chuỗi CNAME:"; (command -v dig >/dev/null && dig +short "$HOST" | sed 's/^/    /') || true; }
+    if [ "$PROVIDER" = sqlserver ]; then
+      echo "  10 lần phân giải DNS liên tiếp (IP gateway có thể thay đổi):"
+      for _ in $(seq 10); do getent ahostsv4 "$HOST" | awk 'NR==1 {print $1}'; done | sort | uniq -c | sed 's/^/   /'
+      echo "  Container app đang phân giải ra:"
+      for C in app-blue app-green; do
+        docker exec "$C" getent hosts "$HOST" 2>/dev/null | awk -v c="$C" '{print "    " c ": " $1}' || true
+      done
+      echo "  Kết nối TCP tới cổng 1433 đang mở trong container (IP gateway thực tế):"
+      for C in app-blue app-green; do
+        docker exec "$C" cat /proc/net/tcp 2>/dev/null | awk -v c="$C" '
+          function hx(s,  i, v) { v = 0; for (i = 1; i <= 2; i++) v = v * 16 + index("0123456789ABCDEF", substr(s, i, 1)) - 1; return v }
+          $3 ~ /:0599$/ && $4 == "01" {
+          split($3, r, ":"); h = r[1]
+          ip = hx(substr(h,7,2)) "." hx(substr(h,5,2)) "." hx(substr(h,3,2)) "." hx(substr(h,1,2))
+          n[ip]++ } END { for (i in n) print "    " c ": " i " (" n[i] " kết nối)" }' || true
+      done
+    fi
     echo "Giao diện mạng ra CSDL: $IFACE"
     echo "IP công khai của VPS (phải có trong tường lửa Azure SQL): $(curl -4 -s -m 5 ifconfig.me || echo '?')"
     ;;
@@ -56,20 +75,19 @@ case "${1:-info}" in
     V="${2:?thiếu giá trị, ví dụ: delay 100 hoặc loss 5}"
     NETEM=$([ "$1" = delay ] && echo "delay ${V}ms" || echo "loss ${V}%")
     tc qdisc del dev "$IFACE" root 2>/dev/null || true
-    # Hàng đợi prio 3 băng; chỉ gói tin tới IP của CSDL vào băng 3 có netem, lưu lượng khác (SSH, web) không bị ảnh hưởng
+    # Hàng đợi prio 3 băng; chỉ gói tin TCP tới cổng CSDL vào băng 3 có netem, lưu lượng khác (SSH, web) không bị ảnh hưởng
     tc qdisc add dev "$IFACE" root handle 1: prio
     tc qdisc add dev "$IFACE" parent 1:3 handle 30: netem $NETEM
-    for IP in $IPS; do tc filter add dev "$IFACE" protocol ip parent 1:0 prio 3 u32 match ip dst "$IP/32" flowid 1:3; done
-    echo "Đã thêm '$NETEM' cho gói tin từ $IFACE tới: $(echo $IPS)"
+    tc filter add dev "$IFACE" protocol ip parent 1:0 prio 3 u32 \
+      match ip protocol 6 0xff match ip dport "$PORT" 0xffff flowid 1:3
+    echo "Đã thêm '$NETEM' cho gói tin TCP từ $IFACE tới cổng $PORT"
     ;;
   block)
     [ "$(id -u)" = 0 ] || { echo "Cần chạy bằng sudo"; exit 1; }
     [ "$PROVIDER" = sqlserver ] || { echo "Chỉ dùng cho CSDL ở xa (DB_PROVIDER=sqlserver)"; exit 1; }
-    for IP in $IPS; do
-      iptables -I DOCKER-USER -d "$IP" -p tcp --dport "$PORT" -j REJECT --reject-with tcp-reset -m comment --comment datn-dbnet
-      iptables -I OUTPUT      -d "$IP" -p tcp --dport "$PORT" -j REJECT --reject-with tcp-reset -m comment --comment datn-dbnet
-    done
-    echo "Đã chặn cổng $PORT tới: $(echo $IPS)"
+    iptables -I DOCKER-USER -p tcp --dport "$PORT" -j REJECT --reject-with tcp-reset -m comment --comment datn-dbnet
+    iptables -I OUTPUT      -p tcp --dport "$PORT" -j REJECT --reject-with tcp-reset -m comment --comment datn-dbnet
+    echo "Đã chặn mọi kết nối TCP tới cổng $PORT (cả từ container lẫn từ host)"
     ;;
   clear)
     [ "$(id -u)" = 0 ] || { echo "Cần chạy bằng sudo"; exit 1; }
