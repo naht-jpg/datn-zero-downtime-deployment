@@ -151,6 +151,12 @@ export const getCurrentUser = async (id: number) => {
     },
   })) as User;
 
+  // Token hợp lệ nhưng tài khoản không còn trong CSDL (ví dụ token tạo khi hệ thống dùng CSDL khác):
+  // trả 401 để giao diện đăng xuất, thay vì lỗi 500 làm Nginx tính là bản đang phục vụ bị lỗi.
+  if (!user) {
+    throw new HttpException(401, { errors: { token: ['is invalid'] } });
+  }
+
   return {
     ...user,
     token: generateToken(user.id),
