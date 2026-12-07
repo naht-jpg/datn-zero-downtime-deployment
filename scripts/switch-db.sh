@@ -31,6 +31,7 @@ echo "Cấu hình hiện tại: $CUR → chuyển sang: $TARGET (image realworld
 
 set_env() {  # set_env KEY VALUE: xoá mọi dòng KEY= (kể cả dòng đã comment) rồi ghi lại một dòng
   sed -i -E "/^#?[[:space:]]*$1=/d" .env
+  [ -z "$(tail -c1 .env)" ] || echo >> .env   # dòng cuối chưa có ký tự xuống dòng thì thêm vào, tránh dính vào dòng trước
   echo "$1=$2" >> .env
 }
 BK=$(mktemp); cp .env "$BK"; chmod 600 "$BK"
@@ -40,6 +41,7 @@ set_env DB_PROVIDER "$TARGET"
 restore() {
   echo "Lần triển khai thứ nhất thất bại: khôi phục cấu hình $CUR"
   sed -i -E '/^#?[[:space:]]*(COMPOSE_FILE|DB_PROVIDER)=/d' .env
+  [ -z "$(tail -c1 .env)" ] || echo >> .env
   grep -E '^#?[[:space:]]*(COMPOSE_FILE|DB_PROVIDER)=' "$BK" >> .env || true
   IDLE=$(grep -m1 -oE 'app-(blue|green)' nginx/conf.d/upstream.conf | sed 's/blue/X/;s/green/blue/;s/X/green/')
   docker compose up -d --no-deps --force-recreate "$IDLE" >/dev/null 2>&1 || true
